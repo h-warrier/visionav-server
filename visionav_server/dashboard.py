@@ -117,12 +117,36 @@ def _addr(scope_client, headers) -> str:
     return scope_client[0] if scope_client else "?"
 
 
+def _hostname(value: str) -> str:
+    """'https://a.onrender.com:443/' -> 'a.onrender.com' (scheme, port and path dropped, lower case)."""
+    v = value.strip().lower().split("://", 1)[-1].split("/", 1)[0]
+    return v.rsplit(":", 1)[0] if v.count(":") == 1 else v
+
+
 def _same_origin(headers) -> bool:
+    """
+    True when the request comes from this dashboard's own page, not from another website.
+    Hosts like Render sit behind a proxy, so the Host header the server sees may differ from the
+    address in the browser. Two checks, either is enough:
+      * Sec-Fetch-Site (set by the browser itself, scripts cannot fake it): same-origin / none
+      * the Origin's host name equals one of the host names the request arrived for
+    """
+    site = (headers.get("sec-fetch-site") or "").lower()
+    if site in ("same-origin", "none"):
+        return True
+    if site in ("cross-site", "same-site"):
+        return False
     origin = headers.get("origin")
-    if not origin:
-        return True                      # non-browser clients send none; cookies still required
-    host = headers.get("x-forwarded-host") or headers.get("host", "")
-    return origin.split("://", 1)[-1].rstrip("/") == host
+    if not origin or origin == "null":
+        return True                      # non-browser clients send none; cookies are still required
+    candidates = {_hostname(headers.get(h, "")) for h in ("host", "x-forwarded-host", "x-original-host")}
+    candidates |= {_hostname(x) for x in (headers.get("x-forwarded-host") or "").split(",")}
+    candidates.discard("")
+    ok = _hostname(origin) in candidates
+    if not ok:
+        log.warning("dashboard: refused request from origin %s (server is %s)", origin[:100],
+                    ", ".join(sorted(candidates))[:200])
+    return ok
 
 
 def _page(name: str) -> str:
@@ -159,7 +183,8 @@ def routes(hub: Hub, settings, gemini, logbuf: LogBuffer) -> list:
 
     async def login(request: Request):
         if not _same_origin(request.headers):
-            return Response("bad origin", status_code=403)
+            return html(_page("login.html").replace("{{MESSAGE}}", "This sign-in came from another website, so it "
+                        "was refused. Open the dashboard address directly and try again.").replace("{{DISABLED}}", ""), 403)
         addr = _addr(request.client, request.headers)
         body = (await request.body())[:4096]               # plain form post; no extra packages needed
         password = urllib.parse.parse_qs(body.decode("utf-8", "replace")).get("password", [""])[0]

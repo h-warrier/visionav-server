@@ -193,3 +193,37 @@ def test_refused_device_shows_up_as_error():
                 assert m["event"]["code"] == "unauthorized"
                 break
     run(go())
+
+
+def test_works_behind_a_proxy_like_render_but_still_blocks_other_sites():
+    """Render: browser at https://x.onrender.com, but the app may see another Host and a port."""
+    async def go():
+        app = make_app()
+        h = {"host": "10.214.3.7:10000", "content-type": "application/x-www-form-urlencoded",
+             "origin": "https://visionav-server.onrender.com", "sec-fetch-site": "same-origin",
+             "x-forwarded-proto": "https"}
+        st, _, _, cookies = await http(app, "POST", "/login", h, form(PW))
+        assert st == 303
+        cookie, raw = cookie_of(cookies)
+        assert "Secure" in raw                                   # HTTPS behind the proxy -> Secure cookie
+        h2 = {"host": "visionav-server.onrender.com:443", "content-type": "application/x-www-form-urlencoded",
+              "origin": "https://visionav-server.onrender.com"}  # older browser: no Sec-Fetch-Site, port in Host
+        assert (await http(app, "POST", "/login", h2, form(PW)))[0] == 303
+        h3 = {"host": "10.0.0.1", "x-forwarded-host": "visionav-server.onrender.com",
+              "content-type": "application/x-www-form-urlencoded", "origin": "https://visionav-server.onrender.com"}
+        assert (await http(app, "POST", "/login", h3, form(PW)))[0] == 303
+        ws = await WS(app, "/dashboard/ws", {"host": "10.214.3.7:10000", "cookie": cookie,
+                                             "origin": "https://visionav-server.onrender.com",
+                                             "sec-fetch-site": "same-origin"}).connect()
+        assert ws.accepted
+        evil = {"host": "visionav-server.onrender.com", "content-type": "application/x-www-form-urlencoded",
+                "origin": "https://evil.example", "sec-fetch-site": "cross-site"}
+        st, _, body, cookies = await http(app, "POST", "/login", evil, form(PW))
+        assert st == 403 and not cookies and b"another website" in body
+        evil2 = {"host": "10.214.3.7:10000", "origin": "https://evil.example",
+                 "content-type": "application/x-www-form-urlencoded"}   # no Sec-Fetch-Site, foreign origin
+        assert (await http(app, "POST", "/login", evil2, form(PW)))[0] == 403
+        ws = await WS(app, "/dashboard/ws", {"host": "10.214.3.7:10000", "cookie": cookie,
+                                             "origin": "https://evil.example", "sec-fetch-site": "cross-site"}).connect()
+        assert not ws.accepted
+    run(go())
