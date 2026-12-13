@@ -1,5 +1,7 @@
 name: tests
-on: [push, pull_request]
+on:
+  push:
+  pull_request:
 jobs:
   test:
     runs-on: ubuntu-latest
@@ -16,3 +18,18 @@ jobs:
           python-version: "3.12"
       - run: pip install -r requirements-dev.txt
       - run: python -m pytest -q
+
+  # Redeploy on Render after the tests pass (only for pushes to main).
+  # Needs the repo secret RENDER_DEPLOY_HOOK = the "Deploy Hook" URL from Render > your service > Settings.
+  # Without it this step does nothing, so the repo works without Render too.
+  deploy:
+    needs: test
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Trigger Render deploy
+        env:
+          HOOK: ${{ secrets.RENDER_DEPLOY_HOOK }}
+        run: |
+          if [ -z "$HOOK" ]; then echo "RENDER_DEPLOY_HOOK not set: skipping deploy"; exit 0; fi
+          curl -fsS -X POST "$HOOK" -o /dev/null && echo "Render deploy started"
