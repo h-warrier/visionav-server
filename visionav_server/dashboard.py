@@ -28,6 +28,7 @@ import logging
 import os
 import secrets
 import time
+import urllib.parse
 from typing import Any, Deque, Dict, List, Optional
 
 from starlette.requests import Request
@@ -160,9 +161,10 @@ def routes(hub: Hub, settings, gemini, logbuf: LogBuffer) -> list:
         if not _same_origin(request.headers):
             return Response("bad origin", status_code=403)
         addr = _addr(request.client, request.headers)
-        form = await request.form()
+        body = (await request.body())[:4096]               # plain form post; no extra packages needed
+        password = urllib.parse.parse_qs(body.decode("utf-8", "replace")).get("password", [""])[0]
         wait = auth.locked_for(addr)
-        sid = auth.login(addr, str(form.get("password", ""))[:200]) if not wait else None
+        sid = auth.login(addr, password[:200]) if not wait else None
         if not sid:
             wait = auth.locked_for(addr)
             log.warning("dashboard: failed login from %s%s", addr, " (locked)" if wait else "")
