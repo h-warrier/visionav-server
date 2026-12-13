@@ -18,10 +18,31 @@ vibration all run on the cane itself, with or without internet. When the server 
  Arduino ──USB── Pi     (safety: works with no server, no phone, no internet)
 ```
 
+## Debug dashboard
+
+Open the server's address in a browser (e.g. `https://<your-app>.onrender.com/`) and sign in with the
+password set in `DASHBOARD_PASSWORD`. After sign-in you can:
+
+- see every stick: Pi and phone online/offline, last message, dropped messages, battery, mode,
+  last alert, last text read, what the camera sees, location (map link);
+- follow **every message live** (filter by type / stick, search, click a line for the full JSON);
+- read the **server log**;
+- **control the cane** like the phone app does (read text, describe, set mode, find, stop, …);
+- **test the phone app** by sending alerts / readings / a test SOS as if they came from the cane,
+  and test the cane by sending a location as if it came from the phone;
+- disconnect a device (it reconnects by itself);
+- test cloud text reading and scene description with a photo.
+
+Security: the password is only ever read from the environment (this repo is public). Five wrong
+tries lock that address out for 15 minutes; the session cookie is HttpOnly and SameSite=Strict
+(Secure over HTTPS) and lasts 12 hours; requests from other websites are refused; device tokens and
+API keys are never sent to the page. Use a long password.
+
 ## Endpoints
 
 | | |
 |---|---|
+| `GET /` | debug dashboard (sign-in page until you sign in) |
 | `GET /health` | status, protocol version, whether cloud reading is on (no secrets) |
 | `WS /ws` | one connection per device; first message `hello` with the device token |
 
@@ -34,6 +55,7 @@ The message format is in [`visionav_server/protocol.py`](visionav_server/protoco
 | `VISIONAV_DEVICES` | `stick1:pi:<token>,stick1:phone:<token>` — make tokens with `python -m visionav_server.make_token` |
 | `GEMINI_API_KEY` | optional, free from [aistudio.google.com/apikey](https://aistudio.google.com/apikey) |
 | `GEMINI_MODEL` | optional; otherwise a fast flash-lite model is picked automatically |
+| `DASHBOARD_PASSWORD` | password for the dashboard; without it the dashboard is off |
 
 ## Run locally
 
@@ -47,8 +69,10 @@ On Windows (PowerShell): `$env:VISIONAV_DEVICES="stick1:pi:<token>,stick1:phone:
 ## Deploy
 
 **Render:** New → Blueprint → this repo (uses `render.yaml`), then set `VISIONAV_DEVICES` and
-`GEMINI_API_KEY` in the dashboard. Every push to `main` redeploys. The free plan sleeps when idle;
-the cane keeps working offline and reconnects by itself.
+`GEMINI_API_KEY` and `DASHBOARD_PASSWORD` in Render's Environment settings. Every push to `main`
+redeploys. **Always on:** the free plan stops after ~15 minutes without visitors, so for a dashboard
+that is up 24/7 use a paid instance (`plan: starter` in `render.yaml`). The cane keeps working
+offline either way and reconnects by itself.
 
 **Docker:** `docker build -t visionav-server . && docker run -p 8000:8000 -e VISIONAV_DEVICES=... visionav-server`
 

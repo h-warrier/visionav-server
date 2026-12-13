@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>VisionAV control · sign in</title>
+<style>
+  :root { color-scheme: light dark; --bg:#f4f5f7; --card:#fff; --text:#16181d; --muted:#5d6470; --line:#dcdfe5; --accent:#1f6feb; --bad:#c62828; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#0f1115; --card:#171a21; --text:#e8eaef; --muted:#9aa2b1; --line:#2a2f3a; --accent:#4c8dff; --bad:#ff6b6b; } }
+  * { box-sizing: border-box; }
+  body { margin:0; min-height:100vh; display:grid; place-items:center; background:var(--bg); color:var(--text);
+         font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  form { width:min(360px, 92vw); background:var(--card); border:1px solid var(--line); border-radius:14px; padding:28px; }
+  h1 { font-size:20px; margin:0 0 4px; font-weight:600; }
+  p.sub { margin:0 0 22px; color:var(--muted); font-size:14px; }
+  label { display:block; font-size:13px; color:var(--muted); margin-bottom:6px; }
+  input { width:100%; padding:10px 12px; font-size:16px; border-radius:8px; border:1px solid var(--line); background:transparent; color:var(--text); }
+  input:focus { outline:2px solid var(--accent); outline-offset:1px; }
+  button { margin-top:16px; width:100%; padding:10px; font-size:15px; font-weight:600; border:0; border-radius:8px; background:var(--accent); color:#fff; cursor:pointer; }
+  button:disabled { opacity:.5; cursor:default; }
+  .msg { color:var(--bad); font-size:14px; min-height:20px; margin:12px 0 0; }
+</style>
+</head>
+<body>
+<form method="post" action="/login" autocomplete="off">
+  <h1>VisionAV control</h1>
+  <p class="sub">Live view and controls for the cane, the phone app and the server.</p>
+  <label for="pw">Password</label>
+  <input id="pw" name="password" type="password" required autofocus {{DISABLED}}>
+  <button type="submit" {{DISABLED}}>Sign in</button>
+  <p class="msg" role="alert">{{MESSAGE}}</p>
+</form>
+</body>
+</html>

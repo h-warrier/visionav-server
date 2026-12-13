@@ -7,6 +7,7 @@ visionav_server/config.py  —  settings, all from environment variables (never 
     GEMINI_API_KEY     free key from aistudio.google.com/apikey (optional: without it, text reading
                        and scene description answer "not available" and the stick reads offline)
     GEMINI_MODEL       optional; default: picked automatically (a fast "flash-lite" model)
+    DASHBOARD_PASSWORD password for the debug dashboard at "/" (without it the dashboard is off)
     PORT               set by the host (Render / Railway); 8000 locally
 
 The repo is PUBLIC: tokens and keys live only in the host's environment settings.
@@ -36,6 +37,7 @@ class Settings:
     devices: Dict[str, Device] = field(default_factory=dict)     # token -> device
     gemini_key: Optional[str] = None
     gemini_model: Optional[str] = None
+    dashboard_password: Optional[str] = None
     hello_timeout_s: float = 5.0
     send_queue: int = 64              # per connection; a slow phone never blocks the stick
     gemini_timeout_s: float = 8.0
@@ -82,4 +84,5 @@ def load(env: Optional[Dict[str, str]] = None) -> Settings:
     return Settings(devices=devices,
                     gemini_key=(env.get("GEMINI_API_KEY") or "").strip() or None,
                     gemini_model=(env.get("GEMINI_MODEL") or "").strip() or None,
+                    dashboard_password=env.get("DASHBOARD_PASSWORD") or None,
                     problems=problems)

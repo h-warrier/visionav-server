@@ -3,6 +3,7 @@ visionav_server/app.py  —  the VisionAV server (optional helper for the smart 
 
     GET  /health        is it up? which features are on? (no secrets)
     WS   /ws            one WebSocket per device (Pi or phone). First message: hello {token, role}
+    GET  /              debug dashboard (password: env DASHBOARD_PASSWORD), see dashboard.py
 
 Run locally:   uvicorn visionav_server.app:app --port 8000
 """
@@ -21,6 +22,7 @@ from starlette.websockets import WebSocket, WebSocketDisconnect
 from . import __version__
 from . import config as C
 from . import protocol as P
+from . import dashboard as D
 from .gemini import DESCRIBE_PROMPT, OCR_PROMPT, Gemini, decode_image
 from .hub import Conn, Hub
 
@@ -31,6 +33,8 @@ def create_app(settings: C.Settings = None, gemini: Gemini = None) -> Starlette:
     settings = settings or C.load()
     gemini = gemini or Gemini(settings.gemini_key, settings.gemini_model, settings.gemini_timeout_s)
     hub = Hub()
+    logbuf = D.LogBuffer()
+    logging.getLogger("visionav").addHandler(logbuf)
     for p in settings.problems:
         log.warning("config: %s", p)
 
@@ -39,6 +43,7 @@ def create_app(settings: C.Settings = None, gemini: Gemini = None) -> Starlette:
             "ok": True, "service": "visionav-server", "version": __version__,
             "protocol": P.PROTOCOL_VERSION, "devices_configured": len(settings.devices),
             "cloud_reading": gemini.enabled, "sticks_online": len(hub.sticks),
+            "dashboard": bool(settings.dashboard_password),
         })
 
     async def send_error(ws: WebSocket, code: str, message: str) -> None:
@@ -57,8 +62,10 @@ def create_app(settings: C.Settings = None, gemini: Gemini = None) -> Starlette:
         if kind == "describe" and q:
             prompt += f" The user asked: {q!r}"
         res = await asyncio.to_thread(gemini.ask, jpeg, prompt)
-        conn.push(P.dumps(P.make(f"{kind}_reply", request_id=rid, ok=res["ok"], text=res["text"],
-                                 conf=res["conf"], error=res["error"], ms=res["ms"])))
+        reply = P.make(f"{kind}_reply", request_id=rid, ok=res["ok"], text=res["text"],
+                       conf=res["conf"], error=res["error"], ms=res["ms"])
+        conn.push(P.dumps(reply))
+        hub.record(conn, reply, "out")
 
     async def ws_endpoint(ws: WebSocket):
         await ws.accept()
@@ -77,7 +84,11 @@ def create_app(settings: C.Settings = None, gemini: Gemini = None) -> Starlette:
         except WebSocketDisconnect:
             return
         dev = settings.find(hello["token"])
+        addr = D._addr(ws.client, ws.headers)
         if dev is None or dev.role != hello["role"]:
+            log.warning("refused %s login from %s: unknown device token", hello.get("role"), addr)
+            hub.emit("error", stick="?", role=str(hello.get("role")), code="unauthorized",
+                     message=f"unknown device token from {addr}")
             await send_error(ws, "unauthorized", "unknown device token")
             await ws.close(code=4401)
             return
@@ -86,7 +97,7 @@ def create_app(settings: C.Settings = None, gemini: Gemini = None) -> Starlette:
             # keep going: newer/older clients still get the messages they understand
 
         conn = Conn(stick=dev.stick, role=dev.role, device=str(hello.get("device", dev.role))[:40],
-                    queue=asyncio.Queue(maxsize=settings.send_queue))
+                    queue=asyncio.Queue(maxsize=settings.send_queue), address=addr)
 
         async def close_conn():
             try:
@@ -113,7 +124,10 @@ def create_app(settings: C.Settings = None, gemini: Gemini = None) -> Starlette:
                     msg = P.parse(raw, conn.role)
                 except P.ProtocolError as e:
                     conn.push(P.dumps(P.make("error", code=e.code, message=str(e))))
+                    hub.emit("error", stick=conn.stick, role=conn.role, device=conn.device, code=e.code,
+                             message=str(e), raw=str(raw)[:300])
                     continue
+                hub.record(conn, msg)
                 t = msg["type"]
                 if t == "ping":
                     conn.push(P.dumps(P.make("pong")))
@@ -136,7 +150,8 @@ def create_app(settings: C.Settings = None, gemini: Gemini = None) -> Starlette:
             for t in list(busy):
                 t.cancel()
 
-    app = Starlette(routes=[Route("/health", health), WebSocketRoute("/ws", ws_endpoint)])
+    app = Starlette(routes=[Route("/health", health), WebSocketRoute("/ws", ws_endpoint),
+                            *D.routes(hub, settings, gemini, logbuf)])
     app.state.hub, app.state.settings, app.state.gemini = hub, settings, gemini
     return app
 
