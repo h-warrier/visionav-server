@@ -4,7 +4,13 @@ jobs:
   test:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      # plain git clone: this repo uses SHA-256 commit IDs (actions/checkout@v4 cannot fetch them)
+      - name: Check out
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          git clone -q "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" .
+          git checkout -q "$GITHUB_SHA"
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
