@@ -1,0 +1,16 @@
+# Render.com blueprint: New > Blueprint > pick this repo. Free plan sleeps when idle (first
+# connection then takes ~30-60 s); the stick works offline meanwhile and reconnects by itself.
+services:
+  - type: web
+    name: visionav-server
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn visionav_server.app:app --host 0.0.0.0 --port $PORT --proxy-headers
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: VISIONAV_DEVICES     # stick1:pi:<token>,stick1:phone:<token>  (set in the dashboard)
+        sync: false
+      - key: GEMINI_API_KEY       # optional, from aistudio.google.com/apikey
+        sync: false

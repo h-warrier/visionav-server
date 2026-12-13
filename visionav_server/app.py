@@ -1,0 +1,146 @@
+"""
+visionav_server/app.py  —  the VisionAV server (optional helper for the smart cane).
+
+    GET  /health        is it up? which features are on? (no secrets)
+    WS   /ws            one WebSocket per device (Pi or phone). First message: hello {token, role}
+
+Run locally:   uvicorn visionav_server.app:app --port 8000
+"""
+
+from __future__ import annotations
+
+import asyncio
+import logging
+import os
+
+from starlette.applications import Starlette
+from starlette.responses import JSONResponse
+from starlette.routing import Route, WebSocketRoute
+from starlette.websockets import WebSocket, WebSocketDisconnect
+
+from . import __version__
+from . import config as C
+from . import protocol as P
+from .gemini import DESCRIBE_PROMPT, OCR_PROMPT, Gemini, decode_image
+from .hub import Conn, Hub
+
+log = logging.getLogger("visionav.server")
+
+
+def create_app(settings: C.Settings = None, gemini: Gemini = None) -> Starlette:
+    settings = settings or C.load()
+    gemini = gemini or Gemini(settings.gemini_key, settings.gemini_model, settings.gemini_timeout_s)
+    hub = Hub()
+    for p in settings.problems:
+        log.warning("config: %s", p)
+
+    async def health(request):
+        return JSONResponse({
+            "ok": True, "service": "visionav-server", "version": __version__,
+            "protocol": P.PROTOCOL_VERSION, "devices_configured": len(settings.devices),
+            "cloud_reading": gemini.enabled, "sticks_online": len(hub.sticks),
+        })
+
+    async def send_error(ws: WebSocket, code: str, message: str) -> None:
+        await ws.send_text(P.dumps(P.make("error", code=code, message=message)))
+
+    async def handle_image(conn: Conn, msg: dict) -> None:
+        kind = "ocr" if msg["type"] == "ocr_request" else "describe"
+        rid = str(msg["request_id"])[:64]
+        try:
+            jpeg = decode_image(msg["image_b64"], P.MAX_IMAGE_BYTES)
+        except ValueError as e:
+            conn.push(P.dumps(P.make(f"{kind}_reply", request_id=rid, ok=False, text="", error=str(e))))
+            return
+        prompt = OCR_PROMPT if kind == "ocr" else DESCRIBE_PROMPT
+        q = str(msg.get("question") or "").strip()[:200]
+        if kind == "describe" and q:
+            prompt += f" The user asked: {q!r}"
+        res = await asyncio.to_thread(gemini.ask, jpeg, prompt)
+        conn.push(P.dumps(P.make(f"{kind}_reply", request_id=rid, ok=res["ok"], text=res["text"],
+                                 conf=res["conf"], error=res["error"], ms=res["ms"])))
+
+    async def ws_endpoint(ws: WebSocket):
+        await ws.accept()
+        # ---- login: hello within a few seconds, valid token, role matches the token
+        try:
+            raw = await asyncio.wait_for(ws.receive_text(), settings.hello_timeout_s)
+            hello = P.parse(raw, None)
+        except asyncio.TimeoutError:
+            await send_error(ws, "timeout", "send hello first")
+            await ws.close(code=4401)
+            return
+        except P.ProtocolError as e:
+            await send_error(ws, e.code, str(e))
+            await ws.close(code=4400)
+            return
+        except WebSocketDisconnect:
+            return
+        dev = settings.find(hello["token"])
+        if dev is None or dev.role != hello["role"]:
+            await send_error(ws, "unauthorized", "unknown device token")
+            await ws.close(code=4401)
+            return
+        if str(hello.get("protocol", P.PROTOCOL_VERSION)) != str(P.PROTOCOL_VERSION):
+            await send_error(ws, "protocol", f"server speaks protocol {P.PROTOCOL_VERSION}")
+            # keep going: newer/older clients still get the messages they understand
+
+        conn = Conn(stick=dev.stick, role=dev.role, device=str(hello.get("device", dev.role))[:40],
+                    queue=asyncio.Queue(maxsize=settings.send_queue))
+
+        async def close_conn():
+            try:
+                await ws.close(code=4000)
+            except Exception:
+                pass
+        conn.close = close_conn
+        await hub.add(conn)
+        conn.push(P.dumps(P.make("welcome", stick=dev.stick, role=dev.role,
+                                 protocol=P.PROTOCOL_VERSION, peers=hub.online(dev.stick),
+                                 cloud_reading=gemini.enabled)))
+
+        async def sender():
+            while True:
+                text = await conn.queue.get()
+                await ws.send_text(text)
+
+        send_task = asyncio.create_task(sender())
+        busy = set()                         # at most one image request per connection at a time
+        try:
+            while True:
+                raw = await ws.receive_text()
+                try:
+                    msg = P.parse(raw, conn.role)
+                except P.ProtocolError as e:
+                    conn.push(P.dumps(P.make("error", code=e.code, message=str(e))))
+                    continue
+                t = msg["type"]
+                if t == "ping":
+                    conn.push(P.dumps(P.make("pong")))
+                elif t in ("ocr_request", "describe_request"):
+                    if busy:
+                        conn.push(P.dumps(P.make(t.replace("request", "reply"),
+                                                 request_id=str(msg["request_id"])[:64], ok=False,
+                                                 text="", error="busy with the previous picture")))
+                        continue
+                    task = asyncio.create_task(handle_image(conn, msg))
+                    busy.add(task)
+                    task.add_done_callback(busy.discard)
+                else:
+                    hub.forward(conn, msg)
+        except (WebSocketDisconnect, RuntimeError):
+            pass
+        finally:
+            hub.remove(conn)
+            send_task.cancel()
+            for t in list(busy):
+                t.cancel()
+
+    app = Starlette(routes=[Route("/health", health), WebSocketRoute("/ws", ws_endpoint)])
+    app.state.hub, app.state.settings, app.state.gemini = hub, settings, gemini
+    return app
+
+
+logging.basicConfig(level=os.environ.get("LOG_LEVEL", "INFO"),
+                    format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+app = create_app()
