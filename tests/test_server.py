@@ -149,6 +149,24 @@ def test_new_pi_connection_replaces_old_one():
     run(go())
 
 
+def test_same_phone_reconnecting_replaces_its_old_connection():
+    async def go():
+        app = app_with()
+        pi, _ = await login(app, PI_T, "pi")
+        old, _ = await login(app, PHONE_T, "phone", "android-moto")
+        await pi.recv_type("peer")                                   # phone came online
+        new, _ = await login(app, PHONE_T, "phone", "android-moto")
+        assert (await old.recv_type("__closed__"))["code"] == 4001
+        phones = app.state.hub.sticks["stick1"]["phone"]
+        assert len(phones) == 1 and phones[0].device == "android-moto"
+        assert await pi.nothing() is None                            # no false "phone offline / online"
+        await pi.send({"type": "alert", "level": "high", "text": "Person ahead"})
+        assert (await new.recv_type("alert"))["text"] == "Person ahead"
+        other, _ = await login(app, PHONE_T, "phone", "tablet")      # a different phone is kept
+        assert len(app.state.hub.sticks["stick1"]["phone"]) == 2
+    run(go())
+
+
 def test_slow_phone_never_blocks_the_stick():
     from visionav_server.hub import Conn
 

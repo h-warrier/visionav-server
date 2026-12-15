@@ -35,7 +35,7 @@ class Conn:
     connected_at: float = field(default_factory=time.time)
     last_seen: float = field(default_factory=time.time)
     address: str = ""
-    close: Optional[Callable[[], Awaitable[None]]] = None
+    close: Optional[Callable[..., Awaitable[None]]] = None   # close(code=4000)
 
     def push(self, text: str) -> None:
         """Queue a message without ever waiting; drop the oldest one if the queue is full."""
@@ -115,15 +115,22 @@ class Hub:
     async def add(self, conn: Conn) -> None:
         g = self._group(conn.stick)
         old: List[Conn] = []
+        code = 4000
         if conn.role == "pi":
             old, g["pi"] = g["pi"], []
+        else:
+            # The same phone reconnecting (network change, app restart): its old connection is stale.
+            # Replace it instead of listing the phone twice. Different phones (other device names) stay.
+            old = [c for c in g["phone"] if c.device == conn.device]
+            g["phone"] = [c for c in g["phone"] if c.device != conn.device]
+            code = 4001                                 # "replaced by your own newer connection"
         g[conn.role].append(conn)
-        for o in old:                                  # replaced Pi connection
+        for o in old:
             self.emit("conn", stick=o.stick, role=o.role, device=o.device, online=False,
                       note="replaced by a new connection")
             if o.close:
                 try:
-                    await o.close()
+                    await o.close(code)
                 except Exception:
                     pass
         other = "phone" if conn.role == "pi" else "pi"

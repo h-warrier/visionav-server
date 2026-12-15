@@ -26,6 +26,9 @@ Phone -> stick (forwarded unchanged, plus "from"):
     command     {action: one of COMMAND_ACTIONS, args?: {}}
     location    {lat, lon, acc?}                            phone GPS, for the stick
 
+Close codes: 4401 bad token / no hello, 4400 bad hello, 4000 replaced (Pi) or disconnected from the
+dashboard, 4001 replaced by a newer connection from the same phone (same device name).
+
 Either device -> server (answered by the server itself, never forwarded):
     ocr_request       {request_id, image_b64}               JPEG, base64. Server reads it with Gemini.
     describe_request  {request_id, image_b64, question?}    short scene description for a blind user

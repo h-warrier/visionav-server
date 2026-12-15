@@ -99,9 +99,9 @@ def create_app(settings: C.Settings = None, gemini: Gemini = None) -> Starlette:
         conn = Conn(stick=dev.stick, role=dev.role, device=str(hello.get("device", dev.role))[:40],
                     queue=asyncio.Queue(maxsize=settings.send_queue), address=addr)
 
-        async def close_conn():
+        async def close_conn(code: int = 4000):
             try:
-                await ws.close(code=4000)
+                await ws.close(code=code)
             except Exception:
                 pass
         conn.close = close_conn

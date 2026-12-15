@@ -565,19 +565,23 @@ function renderSticks() {
       h("div", {class: "stick-title"}, h("div", {class: "avatar " + (pis.length ? "av-ok" : "av-bad")}, icon("cane")), stick,
         h("span", {class: "chip " + (pis.length ? "ok" : "bad"), style: "height:26px"}, pis.length ? "Cane online" : "Cane offline"),
         info(`${cfg.pi} Pi token and ${cfg.phone} phone token configured for this stick.`, "Stick details")),
-      h("div", {class: "devs", style: "margin-top:6px"}, pis.length ? pis.map(c => devRow(c, "pi")) : devRow(null, "pi"),
-        phones.length ? phones.map(c => devRow(c, "phone")) : devRow(null, "phone")),
+      h("div", {class: "devs", style: "margin-top:6px"}, ...devRows(pis, phones)),
       facts(stick), controls(stick, pis.length > 0, phones.length > 0));
   }));
 }
+// One flat list of rows (an empty "offline" row when a role has no connection).
+function devRows(pis, phones) {
+  return [...(pis.length ? pis.map(c => devRow(c, "pi")) : [devRow(null, "pi")]),
+          ...(phones.length ? phones.map(c => devRow(c, "phone")) : [devRow(null, "phone")])];
+}
+
 function updateDevRowsOnly() {
   document.querySelectorAll(".stick").forEach(card => {
     if (openTip && card.contains(openTip)) return;
     const stick = card.dataset.stick;
     const pis = S.connections.filter(c => c.stick === stick && c.role === "pi");
     const phones = S.connections.filter(c => c.stick === stick && c.role === "phone");
-    card.querySelector(".devs").replaceChildren(pis.length ? pis.map(c => devRow(c, "pi")) : devRow(null, "pi"),
-      phones.length ? phones.map(c => devRow(c, "phone")) : devRow(null, "phone"));
+    card.querySelector(".devs").replaceChildren(...devRows(pis, phones));
   });
 }
 
