@@ -4,32 +4,138 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#3f5ae0">
 <title>VisionAV control · sign in</title>
 <style>
-  :root { color-scheme: light dark; --bg:#f4f5f7; --card:#fff; --text:#16181d; --muted:#5d6470; --line:#dcdfe5; --accent:#1f6feb; --bad:#c62828; }
-  @media (prefers-color-scheme: dark) { :root { --bg:#0f1115; --card:#171a21; --text:#e8eaef; --muted:#9aa2b1; --line:#2a2f3a; --accent:#4c8dff; --bad:#ff6b6b; } }
-  * { box-sizing: border-box; }
-  body { margin:0; min-height:100vh; display:grid; place-items:center; background:var(--bg); color:var(--text);
-         font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
-  form { width:min(360px, 92vw); background:var(--card); border:1px solid var(--line); border-radius:14px; padding:28px; }
-  h1 { font-size:20px; margin:0 0 4px; font-weight:600; }
-  p.sub { margin:0 0 22px; color:var(--muted); font-size:14px; }
-  label { display:block; font-size:13px; color:var(--muted); margin-bottom:6px; }
-  input { width:100%; padding:10px 12px; font-size:16px; border-radius:8px; border:1px solid var(--line); background:transparent; color:var(--text); }
-  input:focus { outline:2px solid var(--accent); outline-offset:1px; }
-  button { margin-top:16px; width:100%; padding:10px; font-size:15px; font-weight:600; border:0; border-radius:8px; background:var(--accent); color:#fff; cursor:pointer; }
-  button:disabled { opacity:.5; cursor:default; }
-  .msg { color:var(--bad); font-size:14px; min-height:20px; margin:12px 0 0; }
+  /* Material You (Material 3) colour roles, seed: VisionAV indigo */
+  :root { color-scheme: light dark;
+    --primary:#3f5ae0; --on-primary:#fff; --primary-container:#dde1ff; --on-primary-container:#00105c;
+    --secondary-container:#e0e1f9; --on-secondary-container:#181a2c;
+    --tertiary:#8e4585; --tertiary-container:#ffd7f0; --on-tertiary-container:#3a0035;
+    --error:#ba1a1a; --error-container:#ffdad6; --on-error-container:#410002;
+    --surface:#fbf8ff; --surface-low:#f5f2fa; --surface-high:#e9e7ef;
+    --on-surface:#1b1b21; --on-surface-variant:#46464f; --outline:#777680; --outline-variant:#c7c5d0; }
+  @media (prefers-color-scheme: dark) { :root {
+    --primary:#b9c3ff; --on-primary:#11288f; --primary-container:#2f44c6; --on-primary-container:#dde1ff;
+    --secondary-container:#43465a; --on-secondary-container:#e0e1f9;
+    --tertiary:#ffade7; --tertiary-container:#73306b; --on-tertiary-container:#ffd7f0;
+    --error:#ffb4ab; --error-container:#93000a; --on-error-container:#ffdad6;
+    --surface:#121318; --surface-low:#1b1b21; --surface-high:#292a2f;
+    --on-surface:#e4e1e9; --on-surface-variant:#c7c5d0; --outline:#91909a; --outline-variant:#46464f; } }
+  * { box-sizing:border-box; }
+  body { margin:0; min-height:100vh; display:grid; place-items:center; padding:24px; overflow-x:hidden;
+         font:15px/1.5 "Google Sans", "Roboto Flex", Roboto, system-ui, -apple-system, "Segoe UI", sans-serif;
+         color:var(--on-surface); background:var(--surface); position:relative; }
+  /* soft expressive blobs behind the card */
+  .blob { position:fixed; border-radius:50%; filter:blur(60px); opacity:.6; z-index:0; pointer-events:none; }
+  .b1 { width:46vmax; height:46vmax; background:color-mix(in srgb, var(--primary) 40%, var(--primary-container)); top:-18vmax; left:-14vmax; }
+  .b2 { width:38vmax; height:38vmax; background:color-mix(in srgb, var(--tertiary) 35%, var(--tertiary-container)); bottom:-16vmax; right:-10vmax; }
+  .b3 { width:22vmax; height:22vmax; background:var(--secondary-container); top:58%; left:8%; opacity:.45; }
+  @media (prefers-reduced-motion: no-preference) {
+    .b1 { animation: drift 18s ease-in-out infinite alternate; }
+    .b2 { animation: drift 22s ease-in-out infinite alternate-reverse; }
+    @keyframes drift { to { transform: translate(4vmax, 3vmax) scale(1.08); } }
+  }
+  main { position:relative; z-index:1; width:min(420px, 100%); background:var(--surface-low);
+         border-radius:28px; padding:36px 32px 28px; box-shadow:0 1px 3px rgba(0,0,0,.12), 0 8px 28px rgba(40,50,120,.14); }
+  .brand { display:flex; flex-direction:column; align-items:center; text-align:center; gap:10px; margin-bottom:26px; }
+  .brand svg.logo { width:88px; height:88px; }
+  h1 { font-size:26px; font-weight:500; margin:6px 0 0; letter-spacing:-.2px; }
+  .sub { margin:0; color:var(--on-surface-variant); font-size:14px; }
+  /* outlined text field with floating label */
+  .field { position:relative; }
+  .field input { width:100%; height:56px; padding:22px 52px 6px 16px; font-size:16px; color:var(--on-surface);
+                 background:transparent; border:1px solid var(--outline); border-radius:12px; outline:none; }
+  .field label { position:absolute; left:12px; top:16px; padding:0 4px; color:var(--on-surface-variant);
+                 pointer-events:none; transition:.15s; background:var(--surface-low); border-radius:4px; }
+  .field input:focus { border:2px solid var(--primary); padding-left:15px; }
+  .field input:focus + label, .field input:not(:placeholder-shown) + label { top:-9px; font-size:12px; color:var(--primary); }
+  .field .eye { position:absolute; right:6px; top:6px; width:44px; height:44px; border:0; border-radius:50%;
+                background:transparent; color:var(--on-surface-variant); cursor:pointer; display:grid; place-items:center; }
+  .field .eye:hover { background:color-mix(in srgb, var(--on-surface) 8%, transparent); }
+  svg.ic { width:22px; height:22px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+  button.filled { margin-top:20px; width:100%; height:52px; border:0; border-radius:26px; background:var(--primary);
+                  color:var(--on-primary); font:inherit; font-size:16px; font-weight:600; letter-spacing:.2px; cursor:pointer;
+                  display:flex; align-items:center; justify-content:center; gap:10px; transition:box-shadow .15s, transform .1s; }
+  button.filled:hover { box-shadow:0 2px 8px color-mix(in srgb, var(--primary) 45%, transparent); }
+  button.filled:active { transform:scale(.98); }
+  button:disabled, input:disabled { opacity:.45; cursor:default; }
+  button:focus-visible { outline:3px solid var(--tertiary); outline-offset:2px; }
+  .msg { display:flex; gap:10px; align-items:flex-start; margin:16px 0 0; padding:12px 14px; border-radius:14px;
+         background:var(--error-container); color:var(--on-error-container); font-size:14px; }
+  .msg:empty { display:none; }
+  .msg::before { content:"!"; flex:none; width:20px; height:20px; border-radius:50%; background:var(--error); color:var(--error-container);
+                 font-weight:700; font-size:13px; display:grid; place-items:center; }
+  footer { margin-top:22px; display:flex; justify-content:center; gap:8px; color:var(--on-surface-variant); font-size:12.5px; }
+  footer span { display:inline-flex; align-items:center; gap:6px; padding:4px 10px; border-radius:8px; background:var(--surface-high); }
+  footer svg.ic { width:15px; height:15px; }
+  /* animated logo */
+  .logo .bg { fill:var(--primary); }
+  .logo .ring { fill:none; stroke:var(--on-primary); stroke-width:1.6; opacity:0; transform-origin:24px 24px; }
+  .logo .white { fill:var(--on-primary); }
+  .logo .iris { fill:var(--tertiary); }
+  .logo .pupil { fill:var(--on-primary-container); }
+  .logo .shine { fill:#fff; }
+  .logo .eye { transform-origin:24px 24px; }
+  @media (prefers-reduced-motion: no-preference) {
+    .logo .ring { animation: ripple 3s ease-out infinite; }
+    .logo .ring.r2 { animation-delay: 1s; } .logo .ring.r3 { animation-delay: 2s; }
+    .logo .eye { animation: blink 6s ease-in-out infinite; }
+    .logo .look { animation: look 6s ease-in-out infinite; }
+    @keyframes ripple { 0% { transform:scale(.55); opacity:.7; } 100% { transform:scale(1.25); opacity:0; } }
+    @keyframes blink { 0%, 46%, 50%, 100% { transform:scaleY(1); } 48% { transform:scaleY(.08); } }
+    @keyframes look { 0%, 20% { transform:translateX(0); } 28%, 40% { transform:translateX(3px); }
+                      55%, 70% { transform:translateX(-3px); } 80%, 100% { transform:translateX(0); } }
+  }
+  @media (prefers-reduced-motion: reduce) { .logo .ring.r1 { opacity:.35; } }
 </style>
 </head>
 <body>
-<form method="post" action="/login" autocomplete="off">
-  <h1>VisionAV control</h1>
-  <p class="sub">Live view and controls for the cane, the phone app and the server.</p>
-  <label for="pw">Password</label>
-  <input id="pw" name="password" type="password" required autofocus {{DISABLED}}>
-  <button type="submit" {{DISABLED}}>Sign in</button>
-  <p class="msg" role="alert">{{MESSAGE}}</p>
-</form>
+<div class="blob b1"></div><div class="blob b2"></div><div class="blob b3"></div>
+<main>
+  <div class="brand">
+    <svg class="logo" viewBox="0 0 48 48" role="img" aria-label="VisionAV logo">
+      <defs><clipPath id="sq"><rect width="48" height="48" rx="14"/></clipPath></defs>
+      <g clip-path="url(#sq)">
+        <rect class="bg" width="48" height="48"/>
+        <circle class="ring r1" cx="24" cy="24" r="20"/><circle class="ring r2" cx="24" cy="24" r="20"/><circle class="ring r3" cx="24" cy="24" r="20"/>
+        <g class="eye">
+          <path class="white" d="M7 24c4.2-6.6 10-10 17-10s12.8 3.4 17 10c-4.2 6.6-10 10-17 10S11.2 30.6 7 24z"/>
+          <g class="look"><circle class="iris" cx="24" cy="24" r="6.6"/><circle class="pupil" cx="24" cy="24" r="3"/><circle class="shine" cx="26.2" cy="21.8" r="1.3"/></g>
+        </g>
+      </g>
+    </svg>
+    <h1>VisionAV control</h1>
+    <p class="sub">Live view and controls for the cane, the phone app and the server.</p>
+  </div>
+  <form method="post" action="/login" autocomplete="off">
+    <div class="field">
+      <input id="pw" name="password" type="password" placeholder=" " required autofocus {{DISABLED}}>
+      <label for="pw">Password</label>
+      <button type="button" class="eye" id="toggle" aria-label="Show password" aria-pressed="false">
+        <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/><path id="slash" d="M4 4l16 16"/></svg>
+      </button>
+    </div>
+    <button class="filled" type="submit" {{DISABLED}}>
+      <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4M10 17l5-5-5-5M15 12H3"/></svg>
+      Sign in
+    </button>
+    <p class="msg" role="alert">{{MESSAGE}}</p>
+  </form>
+  <footer>
+    <span><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>Private: signed-in access only</span>
+  </footer>
+</main>
+<script>
+  const pw = document.getElementById("pw"), t = document.getElementById("toggle"), slash = document.getElementById("slash");
+  t.addEventListener("click", () => {
+    const show = pw.type === "password";
+    pw.type = show ? "text" : "password";
+    t.setAttribute("aria-pressed", String(show));
+    t.setAttribute("aria-label", show ? "Hide password" : "Show password");
+    slash.style.display = show ? "none" : "";
+    pw.focus();
+  });
+</script>
 </body>
 </html>

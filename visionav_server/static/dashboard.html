@@ -4,134 +4,338 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#3f5ae0">
 <title>VisionAV control</title>
 <style>
+  /* ---------- Material You (Material 3) colour roles, seed: VisionAV indigo ---------- */
   :root { color-scheme: light dark;
-    --bg:#f4f5f7; --card:#fff; --card2:#f8f9fb; --text:#16181d; --muted:#5d6470; --line:#dcdfe5;
-    --accent:#1f6feb; --ok:#1a7f37; --warn:#b26b00; --bad:#c62828; --mono: ui-monospace, "Cascadia Code", Consolas, monospace; }
+    --primary:#3f5ae0; --on-primary:#fff; --primary-container:#dde1ff; --on-primary-container:#00105c;
+    --secondary:#5b5d72; --secondary-container:#e0e1f9; --on-secondary-container:#181a2c;
+    --tertiary:#8e4585; --tertiary-container:#ffd7f0; --on-tertiary-container:#3a0035;
+    --error:#ba1a1a; --error-container:#ffdad6; --on-error-container:#410002;
+    --success:#1e7d4f; --success-container:#b6f2cc; --on-success-container:#002111;
+    --warning:#8a5300; --warning-container:#ffddb3; --on-warning-container:#2c1700;
+    --surface:#fbf8ff; --surface-lowest:#fff; --surface-low:#f5f2fa; --surface-c:#efedf4; --surface-high:#e9e7ef; --surface-highest:#e3e1e9;
+    --on-surface:#1b1b21; --on-surface-variant:#46464f; --outline:#777680; --outline-variant:#c7c5d0;
+    --inverse-surface:#303036; --inverse-on-surface:#f2eff7;
+    --mono: ui-monospace, "Roboto Mono", "Cascadia Code", Consolas, monospace; }
   @media (prefers-color-scheme: dark) { :root {
-    --bg:#0f1115; --card:#171a21; --card2:#1d212a; --text:#e8eaef; --muted:#9aa2b1; --line:#2a2f3a;
-    --accent:#4c8dff; --ok:#3fb950; --warn:#e3b341; --bad:#ff6b6b; } }
+    --primary:#b9c3ff; --on-primary:#11288f; --primary-container:#2f44c6; --on-primary-container:#dde1ff;
+    --secondary:#c4c5dd; --secondary-container:#43465a; --on-secondary-container:#e0e1f9;
+    --tertiary:#ffade7; --tertiary-container:#73306b; --on-tertiary-container:#ffd7f0;
+    --error:#ffb4ab; --error-container:#93000a; --on-error-container:#ffdad6;
+    --success:#7ddba3; --success-container:#00522f; --on-success-container:#b6f2cc;
+    --warning:#ffb95c; --warning-container:#633e00; --on-warning-container:#ffddb3;
+    --surface:#121318; --surface-lowest:#0d0e13; --surface-low:#1b1b21; --surface-c:#1f1f25; --surface-high:#292a2f; --surface-highest:#34343a;
+    --on-surface:#e4e1e9; --on-surface-variant:#c7c5d0; --outline:#91909a; --outline-variant:#46464f;
+    --inverse-surface:#e4e1e9; --inverse-on-surface:#303036; } }
+
   * { box-sizing:border-box; }
-  body { margin:0; background:var(--bg); color:var(--text); font:14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
-  header { position:sticky; top:0; z-index:5; display:flex; flex-wrap:wrap; gap:10px 18px; align-items:center;
-           padding:10px 18px; background:var(--card); border-bottom:1px solid var(--line); }
-  header h1 { font-size:16px; margin:0; font-weight:650; }
-  .pill { display:inline-flex; align-items:center; gap:6px; padding:2px 10px; border-radius:99px; border:1px solid var(--line); font-size:12.5px; color:var(--muted); white-space:nowrap; }
-  .dot { width:9px; height:9px; border-radius:50%; background:var(--muted); flex:none; }
-  .dot.on { background:var(--ok); } .dot.off { background:var(--bad); } .dot.wait { background:var(--warn); }
+  [hidden] { display:none !important; }
+  body { margin:0; background:var(--surface); color:var(--on-surface);
+         font:14px/1.5 "Google Sans", "Roboto Flex", Roboto, system-ui, -apple-system, "Segoe UI", sans-serif; }
+  svg.ic { width:20px; height:20px; flex:none; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+  svg.ic.sm { width:16px; height:16px; }
+  button, select, input { font:inherit; color:inherit; }
+  :focus-visible { outline:3px solid var(--tertiary); outline-offset:2px; }
+
+  /* ---------- top app bar ---------- */
+  header { position:sticky; top:0; z-index:10; display:flex; flex-wrap:wrap; align-items:center; gap:10px 14px;
+           padding:10px 20px; background:color-mix(in srgb, var(--surface-c) 92%, transparent); backdrop-filter:blur(8px);
+           border-bottom:1px solid var(--outline-variant); }
+  .brand { display:flex; align-items:center; gap:12px; margin-right:6px; }
+  .brand svg.logo { width:40px; height:40px; }
+  .brand h1 { font-size:20px; font-weight:500; margin:0; letter-spacing:-.1px; }
+  .brand h1 small { display:block; font-size:12px; color:var(--on-surface-variant); font-weight:400; letter-spacing:.2px; }
   header .spacer { flex:1; }
-  main { display:grid; grid-template-columns: minmax(360px, 1fr) minmax(420px, 1.25fr); gap:16px; padding:16px; max-width:1700px; margin:0 auto; }
-  @media (max-width: 980px) { main { grid-template-columns: 1fr; } }
-  section { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:14px 16px; min-width:0; }
-  section + section { margin-top:16px; }
-  h2 { font-size:14.5px; margin:0 0 10px; font-weight:650; display:flex; align-items:center; gap:8px; }
-  h3 { font-size:13px; margin:14px 0 6px; font-weight:600; color:var(--muted); }
-  .muted { color:var(--muted); } .small { font-size:12.5px; }
-  .grid2 { display:grid; grid-template-columns: auto 1fr; gap:3px 12px; font-size:13px; }
-  .row { display:flex; flex-wrap:wrap; gap:6px; align-items:center; }
-  button, select, input[type=text], input[type=number] { font:inherit; font-size:13px; color:var(--text); background:var(--card2);
-     border:1px solid var(--line); border-radius:7px; padding:5px 10px; }
-  input[type=text], input[type=number] { min-width:0; }
-  button { cursor:pointer; } button:hover { border-color:var(--accent); }
-  button.primary { background:var(--accent); border-color:var(--accent); color:#fff; }
-  button.danger { color:var(--bad); }
-  button:disabled { opacity:.45; cursor:default; }
-  .stick { border:1px solid var(--line); border-radius:10px; padding:12px; background:var(--card2); }
-  .stick + .stick { margin-top:12px; }
-  .stick-title { display:flex; align-items:center; gap:8px; font-weight:650; font-size:14px; margin-bottom:8px; }
-  .dev { display:grid; grid-template-columns: 12px 1fr auto; gap:2px 8px; align-items:center; padding:6px 0; border-top:1px dashed var(--line); font-size:13px; }
-  .dev:first-of-type { border-top:0; }
-  .kv { font-size:12.5px; color:var(--muted); grid-column: 2 / 4; }
-  .last { font-size:13px; margin-top:6px; display:grid; grid-template-columns: 90px 1fr; gap:2px 8px; }
-  .last b { font-weight:600; color:var(--muted); font-size:12.5px; }
-  .ctrl { margin-top:10px; padding-top:10px; border-top:1px solid var(--line); }
-  .feed, .logs { font-family:var(--mono); font-size:12px; height:420px; overflow:auto; border:1px solid var(--line); border-radius:8px; background:var(--card2); }
-  .logs { height:260px; }
-  .ev { display:grid; grid-template-columns: 64px 70px 52px 18px 1fr; gap:6px; padding:3px 8px; border-bottom:1px solid var(--line); cursor:pointer; }
-  .ev:hover { background:color-mix(in srgb, var(--accent) 8%, transparent); }
+
+  /* chips */
+  .chip { display:inline-flex; align-items:center; gap:6px; height:32px; padding:0 12px; border-radius:8px;
+          border:1px solid var(--outline-variant); background:var(--surface-low); color:var(--on-surface-variant);
+          font-size:13px; font-weight:500; white-space:nowrap; }
+  .chip.ok { background:var(--success-container); color:var(--on-success-container); border-color:transparent; }
+  .chip.bad { background:var(--error-container); color:var(--on-error-container); border-color:transparent; }
+  .chip.wait { background:var(--warning-container); color:var(--on-warning-container); border-color:transparent; }
+  .chip.accent { background:var(--primary-container); color:var(--on-primary-container); border-color:transparent; }
+  button.chip { cursor:pointer; }
+  button.chip[aria-pressed=true] { background:var(--secondary-container); color:var(--on-secondary-container); border-color:transparent; }
+  button.chip[aria-pressed=false] .check { display:none; }
+
+  /* buttons */
+  .btn { display:inline-flex; align-items:center; justify-content:center; gap:8px; height:40px; padding:0 18px 0 14px;
+         border-radius:20px; border:0; cursor:pointer; font-size:14px; font-weight:600; letter-spacing:.1px;
+         transition:box-shadow .15s, background .15s, transform .08s; }
+  .btn:active:not(:disabled) { transform:scale(.97); }
+  .btn.filled { background:var(--primary); color:var(--on-primary); }
+  .btn.filled:hover:not(:disabled) { box-shadow:0 1px 6px color-mix(in srgb, var(--primary) 45%, transparent); }
+  .btn.tonal { background:var(--secondary-container); color:var(--on-secondary-container); }
+  .btn.tonal:hover:not(:disabled) { background:color-mix(in srgb, var(--on-secondary-container) 10%, var(--secondary-container)); }
+  .btn.tertiary { background:var(--tertiary-container); color:var(--on-tertiary-container); }
+  .btn.outlined { background:transparent; color:var(--primary); border:1px solid var(--outline); }
+  .btn.outlined:hover:not(:disabled) { background:color-mix(in srgb, var(--primary) 8%, transparent); }
+  .btn.danger { background:var(--error-container); color:var(--on-error-container); }
+  .btn.text { background:transparent; color:var(--primary); padding:0 12px; }
+  .btn:disabled { opacity:.38; cursor:default; }
+  .icon-btn { width:40px; height:40px; border-radius:50%; border:0; background:transparent; color:var(--on-surface-variant);
+              display:inline-grid; place-items:center; cursor:pointer; }
+  .icon-btn:hover { background:color-mix(in srgb, var(--on-surface) 8%, transparent); }
+
+  /* info icon + rich tooltip */
+  .info { position:relative; display:inline-flex; vertical-align:middle; }
+  .info > button { width:26px; height:26px; border-radius:50%; border:0; background:transparent; color:var(--on-surface-variant);
+                   display:grid; place-items:center; cursor:pointer; padding:0; }
+  .info > button:hover, .info > button[aria-expanded=true] { background:var(--secondary-container); color:var(--on-secondary-container); }
+  .info > button svg.ic { width:17px; height:17px; }
+  .tip { position:absolute; z-index:30; top:calc(100% + 6px); left:50%; transform:translateX(-50%);
+         width:max-content; max-width:min(320px, 80vw); padding:10px 12px; border-radius:12px;
+         background:var(--inverse-surface); color:var(--inverse-on-surface); font-size:12.5px; font-weight:400; line-height:1.45;
+         box-shadow:0 4px 16px rgba(0,0,0,.25); white-space:pre-line; text-align:left; }
+  .tip[hidden] { display:none; }
+  .info.right .tip { left:auto; right:0; transform:none; }
+
+  /* layout */
+  main { display:grid; grid-template-columns: minmax(380px, 1fr) minmax(440px, 1.25fr); gap:20px; padding:20px; max-width:1720px; margin:0 auto; }
+  @media (max-width: 1000px) { main { grid-template-columns: minmax(0, 1fr); padding:12px; } }
+  @media (max-width: 600px) { main .dev { flex-wrap:wrap; row-gap:4px; } main .dev .grow { flex:1 1 calc(100% - 92px); }
+    main .dev .btn.text { margin-left:44px; }
+    .card { padding:16px 14px; border-radius:20px; } .stick { padding:12px; } header { padding:10px 12px; } }
+  .card { background:var(--surface-low); border-radius:24px; padding:18px 20px; min-width:0; }
+  .card + .card { margin-top:20px; }
+  .card-head { display:flex; align-items:center; gap:10px; margin-bottom:12px; }
+  .card-head h2 { font-size:17px; font-weight:500; margin:0; }
+  .avatar { width:40px; height:40px; border-radius:12px; display:grid; place-items:center; flex:none; }
+  .av-primary { background:var(--primary-container); color:var(--on-primary-container); }
+  .av-tertiary { background:var(--tertiary-container); color:var(--on-tertiary-container); }
+  .av-secondary { background:var(--secondary-container); color:var(--on-secondary-container); }
+  .av-ok { background:var(--success-container); color:var(--on-success-container); }
+  .av-bad { background:var(--error-container); color:var(--on-error-container); }
+  .muted { color:var(--on-surface-variant); }
+  .badge { display:inline-grid; place-items:center; min-width:22px; height:22px; padding:0 7px; border-radius:11px;
+           background:var(--primary); color:var(--on-primary); font-size:12px; font-weight:600; }
+
+  /* stick cards */
+  .stick { background:var(--surface-lowest); border-radius:20px; padding:14px 16px; border:1px solid var(--outline-variant); }
+  .stick + .stick { margin-top:14px; }
+  .stick-title { display:flex; align-items:center; gap:10px; font-size:16px; font-weight:600; }
+  .dev { display:flex; align-items:center; gap:12px; padding:10px 0; border-top:1px solid var(--outline-variant); }
+  .dev:first-child { border-top:0; }
+  .dev .grow { flex:1; min-width:0; }
+  .dev .name { font-weight:600; }
+  .dev .sub { font-size:12.5px; color:var(--on-surface-variant); }
+  .facts { display:grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap:8px; margin-top:10px; }
+  .fact { background:var(--surface-c); border-radius:14px; padding:10px 12px; min-width:0; }
+  .fact .lbl { display:flex; align-items:center; gap:6px; font-size:12px; color:var(--on-surface-variant); }
+  .fact .val { margin-top:3px; font-size:13.5px; overflow-wrap:anywhere; }
+  .fact a { color:var(--primary); }
+  .section-label { display:flex; align-items:center; gap:8px; font-size:12.5px; font-weight:600; color:var(--primary);
+                   text-transform:uppercase; letter-spacing:.6px; margin:16px 0 8px; }
+  .row { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+  .field { display:flex; align-items:center; height:40px; padding:0 12px; border-radius:12px; border:1px solid var(--outline);
+           background:transparent; min-width:0; }
+  .field:focus-within { border:2px solid var(--primary); padding:0 11px; }
+  .field input, .field select { border:0; outline:none; background:transparent; min-width:0; width:100%; height:100%; }
+  select.field { padding:0 10px; }
+  .empty { display:flex; flex-direction:column; align-items:center; gap:8px; padding:28px 12px; color:var(--on-surface-variant); text-align:center; }
+  .empty svg.ic { width:32px; height:32px; opacity:.7; }
+  .banner { display:flex; gap:10px; align-items:flex-start; padding:10px 14px; border-radius:14px; margin-bottom:12px;
+            background:var(--warning-container); color:var(--on-warning-container); font-size:13.5px; }
+
+  /* event feed + logs */
+  .toolbar { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin-bottom:12px; }
+  .feed, .logs { height:460px; overflow:auto; border-radius:16px; background:var(--surface-lowest); border:1px solid var(--outline-variant); }
+  .logs { height:280px; font-family:var(--mono); font-size:12px; }
+  .ev { display:grid; grid-template-columns: 32px 1fr auto; gap:10px; align-items:center; padding:8px 12px;
+        border-bottom:1px solid var(--outline-variant); cursor:pointer; }
+  .ev:hover { background:color-mix(in srgb, var(--primary) 6%, transparent); }
+  .ev .ico { width:32px; height:32px; border-radius:10px; display:grid; place-items:center; }
+  .ev .ico svg.ic { width:17px; height:17px; }
+  .ev .main { min-width:0; }
+  .ev .top { display:flex; flex-wrap:wrap; align-items:center; gap:6px; }
   .ev .typ { font-weight:600; }
-  .ev.err .typ, .ev.err { color:var(--bad); } .ev.conn .typ { color:var(--accent); } .ev.test .typ { color:var(--warn); }
-  .ev pre { grid-column: 1 / -1; margin:4px 0 2px; white-space:pre-wrap; word-break:break-word; color:var(--text); }
-  .ln { padding:2px 8px; border-bottom:1px solid var(--line); white-space:pre-wrap; word-break:break-word; }
-  .ln.WARNING { color:var(--warn); } .ln.ERROR, .ln.CRITICAL { color:var(--bad); }
-  .toolbar { display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin-bottom:8px; }
-  .toolbar .chip { padding:3px 10px; border-radius:99px; font-size:12.5px; }
-  .toolbar .chip[aria-pressed=true] { background:var(--accent); border-color:var(--accent); color:#fff; }
-  .toast { position:fixed; right:16px; bottom:16px; max-width:420px; padding:10px 14px; border-radius:10px; background:var(--text); color:var(--bg);
-           font-size:13.5px; opacity:0; transform:translateY(8px); transition:.2s; pointer-events:none; z-index:20; }
-  .toast.show { opacity:1; transform:none; }
-  .empty { padding:18px; text-align:center; color:var(--muted); font-size:13px; }
-  img.preview { max-width:100%; max-height:200px; border-radius:8px; border:1px solid var(--line); display:block; margin-top:8px; }
-  .result { margin-top:8px; padding:8px 10px; border-radius:8px; background:var(--card2); border:1px solid var(--line); white-space:pre-wrap; font-size:13px; }
-  a { color:var(--accent); }
-  .warnbox { border:1px solid var(--warn); color:var(--warn); border-radius:8px; padding:6px 10px; font-size:13px; margin-bottom:10px; }
+  .ev .who { font-size:12px; color:var(--on-surface-variant); }
+  .ev .txt { font-size:13px; overflow-wrap:anywhere; }
+  .ev .time { font-family:var(--mono); font-size:11.5px; color:var(--on-surface-variant); }
+  .ev pre { grid-column: 1 / -1; margin:6px 0 2px; padding:10px; border-radius:10px; background:var(--surface-c);
+            font-family:var(--mono); font-size:12px; white-space:pre-wrap; overflow-wrap:anywhere; }
+  .tag { font-size:11px; font-weight:600; padding:1px 8px; border-radius:6px; background:var(--tertiary-container); color:var(--on-tertiary-container); }
+  .ln { padding:3px 12px; border-bottom:1px solid var(--outline-variant); white-space:pre-wrap; overflow-wrap:anywhere; }
+  .ln .lv { display:inline-block; min-width:62px; font-weight:600; }
+  .ln.WARNING .lv { color:var(--warning); } .ln.ERROR .lv, .ln.CRITICAL .lv { color:var(--error); } .ln.INFO .lv { color:var(--primary); }
+
+  /* photo test */
+  .drop { display:flex; align-items:center; gap:12px; padding:14px; border-radius:16px; border:2px dashed var(--outline-variant); cursor:pointer; }
+  .drop:hover { border-color:var(--primary); background:color-mix(in srgb, var(--primary) 5%, transparent); }
+  .drop input { display:none; }
+  img.preview { max-width:100%; max-height:220px; border-radius:16px; display:block; margin-top:12px; }
+  .result { margin-top:12px; padding:12px 14px; border-radius:16px; background:var(--surface-c); white-space:pre-wrap; display:flex; gap:8px; align-items:flex-start; }
+  .result.ok { background:var(--success-container); color:var(--on-success-container); }
+  .result.bad { background:var(--error-container); color:var(--on-error-container); }
+
+  /* snackbar */
+  .snack { position:fixed; left:50%; bottom:24px; transform:translate(-50%, 16px); display:flex; align-items:center; gap:10px;
+           min-width:280px; max-width:560px; padding:12px 16px; border-radius:12px; background:var(--inverse-surface); color:var(--inverse-on-surface);
+           box-shadow:0 6px 20px rgba(0,0,0,.25); opacity:0; pointer-events:none; transition:.2s; z-index:40; }
+  .snack.show { opacity:1; transform:translate(-50%, 0); }
+  .snack.bad { background:var(--error); color:var(--on-primary); }
+
+  /* animated logo */
+  .logo .bg { fill:var(--primary); }
+  .logo .ring { fill:none; stroke:var(--on-primary); stroke-width:1.6; opacity:0; transform-origin:24px 24px; }
+  .logo .white { fill:var(--on-primary); }
+  .logo .iris { fill:var(--tertiary); }
+  .logo .pupil { fill:var(--on-primary-container); }
+  .logo .shine { fill:#fff; }
+  .logo .eye { transform-origin:24px 24px; }
+  .live-dot { width:8px; height:8px; border-radius:50%; background:currentColor; }
+  @media (prefers-reduced-motion: no-preference) {
+    .logo .ring { animation: ripple 3s ease-out infinite; }
+    .logo .ring.r2 { animation-delay: 1s; } .logo .ring.r3 { animation-delay: 2s; }
+    .logo .eye { animation: blink 6s ease-in-out infinite; }
+    .logo .look { animation: look 6s ease-in-out infinite; }
+    .chip.ok .live-dot { animation: pulse 1.6s ease-in-out infinite; }
+    @keyframes ripple { 0% { transform:scale(.55); opacity:.7; } 100% { transform:scale(1.25); opacity:0; } }
+    @keyframes blink { 0%, 46%, 50%, 100% { transform:scaleY(1); } 48% { transform:scaleY(.08); } }
+    @keyframes look { 0%, 20% { transform:translateX(0); } 28%, 40% { transform:translateX(3px); }
+                      55%, 70% { transform:translateX(-3px); } 80%, 100% { transform:translateX(0); } }
+    @keyframes pulse { 50% { opacity:.35; } }
+  }
+  @media (prefers-reduced-motion: reduce) { .logo .ring.r1 { opacity:.35; } }
 </style>
 </head>
 <body>
+<!-- icon set (drawn for VisionAV, Material-style 24px outlines) -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.01"/></symbol>
+  <symbol id="i-cloud" viewBox="0 0 24 24"><path d="M7 18h10a4 4 0 0 0 .5-7.97A6 6 0 0 0 6.1 9.2 4.5 4.5 0 0 0 7 18z"/></symbol>
+  <symbol id="i-cloud-off" viewBox="0 0 24 24"><path d="M7 18h10a4 4 0 0 0 .5-7.97A6 6 0 0 0 6.1 9.2 4.5 4.5 0 0 0 7 18zM3 3l18 18"/></symbol>
+  <symbol id="i-server" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="13" width="18" height="7" rx="2"/><path d="M7 7.5v.01M7 16.5v.01"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+  <symbol id="i-logout" viewBox="0 0 24 24"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 17l5-5-5-5M15 12H4"/></symbol>
+  <symbol id="i-cane" viewBox="0 0 24 24"><path d="M10 21V9a4 4 0 0 1 8 0v1"/><path d="M7 21h6"/></symbol>
+  <symbol id="i-chip" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/></symbol>
+  <symbol id="i-phone" viewBox="0 0 24 24"><rect x="7" y="2" width="10" height="20" rx="2.5"/><path d="M11 18h2"/></symbol>
+  <symbol id="i-read" viewBox="0 0 24 24"><path d="M4 7V5a1 1 0 0 1 1-1h2M17 4h2a1 1 0 0 1 1 1v2M20 17v2a1 1 0 0 1-1 1h-2M7 20H5a1 1 0 0 1-1-1v-2M8 9h8M8 12h8M8 15h5"/></symbol>
+  <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></symbol>
+  <symbol id="i-repeat" viewBox="0 0 24 24"><path d="M17 2l4 4-4 4M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4M21 13v2a3 3 0 0 1-3 3H3"/></symbol>
+  <symbol id="i-mute" viewBox="0 0 24 24"><path d="M11 5L6 9H3v6h3l5 4V5zM22 9l-6 6M16 9l6 6"/></symbol>
+  <symbol id="i-cancel" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9 9l6 6M15 9l-6 6"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></symbol>
+  <symbol id="i-tune" viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></symbol>
+  <symbol id="i-warning" viewBox="0 0 24 24"><path d="M12 3l10 18H2L12 3zM12 10v4M12 17.5v.01"/></symbol>
+  <symbol id="i-send" viewBox="0 0 24 24"><path d="M4 12l16-8-6 16-2-7-8-1z"/></symbol>
+  <symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></symbol>
+  <symbol id="i-plug" viewBox="0 0 24 24"><path d="M9 7V3M15 7V3M7 7h10v4a5 5 0 0 1-10 0V7zM12 16v5"/></symbol>
+  <symbol id="i-error" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16.5v.01"/></symbol>
+  <symbol id="i-camera" viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.5" r="3.5"/></symbol>
+  <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 16V4M7 9l5-5 5 5M4 20h16"/></symbol>
+  <symbol id="i-pause" viewBox="0 0 24 24"><path d="M9 5v14M15 5v14"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4l13 8-13 8V4z"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></symbol>
+  <symbol id="i-terminal" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 9l3 3-3 3M12 15h5"/></symbol>
+  <symbol id="i-bolt" viewBox="0 0 24 24"><path d="M13 2L4 14h7l-1 8 9-12h-7l1-8z"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></symbol>
+  <symbol id="i-activity" viewBox="0 0 24 24"><path d="M3 12h4l3-8 4 16 3-8h4"/></symbol>
+  <symbol id="i-sos" viewBox="0 0 24 24"><path d="M12 3l10 18H2L12 3z"/><path d="M12 10v4M12 17.5v.01"/></symbol>
+  <symbol id="i-flask" viewBox="0 0 24 24"><path d="M9 3h6M10 3v6L4 19a1.5 1.5 0 0 0 1.3 2h13.4A1.5 1.5 0 0 0 20 19l-6-10V3"/><path d="M7 15h10"/></symbol>
+  <symbol id="i-filter" viewBox="0 0 24 24"><path d="M3 5h18l-7 8v6l-4 2v-8L3 5z"/></symbol>
+</svg>
+
 <header>
-  <h1>VisionAV control</h1>
-  <span class="pill" id="live"><span class="dot wait"></span><span>connecting…</span></span>
-  <span class="pill" id="ver">server –</span>
-  <span class="pill" id="uptime">up –</span>
-  <span class="pill" id="cloud">cloud reading –</span>
+  <div class="brand">
+    <svg class="logo" viewBox="0 0 48 48" role="img" aria-label="VisionAV logo">
+      <defs><clipPath id="sq"><rect width="48" height="48" rx="14"/></clipPath></defs>
+      <g clip-path="url(#sq)">
+        <rect class="bg" width="48" height="48"/>
+        <circle class="ring r1" cx="24" cy="24" r="20"/><circle class="ring r2" cx="24" cy="24" r="20"/><circle class="ring r3" cx="24" cy="24" r="20"/>
+        <g class="eye">
+          <path class="white" d="M7 24c4.2-6.6 10-10 17-10s12.8 3.4 17 10c-4.2 6.6-10 10-17 10S11.2 30.6 7 24z"/>
+          <g class="look"><circle class="iris" cx="24" cy="24" r="6.6"/><circle class="pupil" cx="24" cy="24" r="3"/><circle class="shine" cx="26.2" cy="21.8" r="1.3"/></g>
+        </g>
+      </g>
+    </svg>
+    <h1>VisionAV <small>Control centre</small></h1>
+  </div>
+  <span class="chip wait" id="live"><span class="live-dot"></span><span>connecting…</span></span>
+  <span id="ver"></span>
+  <span id="uptime"></span>
+  <span id="cloud"></span>
   <span class="spacer"></span>
-  <form method="post" action="/logout" style="margin:0"><button type="submit">Sign out</button></form>
+  <form method="post" action="/logout" style="margin:0">
+    <button class="btn outlined" type="submit"><svg class="ic"><use href="#i-logout"/></svg>Sign out</button>
+  </form>
 </header>
 
 <main>
   <div>
-    <section>
-      <h2>Sticks and devices</h2>
+    <section class="card">
+      <div class="card-head">
+        <div class="avatar av-primary"><svg class="ic"><use href="#i-cane"/></svg></div>
+        <h2>Sticks and devices</h2>
+        <span id="sticksInfo"></span>
+      </div>
       <div id="problems"></div>
-      <div id="sticks"><div class="empty">Waiting for the server…</div></div>
+      <div id="sticks"><div class="empty"><svg class="ic"><use href="#i-server"/></svg>Waiting for the server…</div></div>
     </section>
 
-    <section>
-      <h2>Test cloud reading</h2>
-      <p class="muted small" style="margin:0 0 8px">Sends one photo to Gemini through this server, the same way the cane does.</p>
-      <div class="row">
-        <input type="file" id="photo" accept="image/*">
-        <select id="testKind"><option value="ocr_test">Read text</option><option value="describe_test">Describe scene</option></select>
-        <button class="primary" id="runTest" disabled>Run</button>
+    <section class="card">
+      <div class="card-head">
+        <div class="avatar av-tertiary"><svg class="ic"><use href="#i-flask"/></svg></div>
+        <h2>Test cloud reading</h2>
+        <span id="testInfo"></span>
       </div>
-      <img class="preview" id="preview" alt="" hidden>
+      <label class="drop">
+        <input type="file" id="photo" accept="image/*">
+        <div class="avatar av-secondary"><svg class="ic"><use href="#i-upload"/></svg></div>
+        <div><b>Choose a photo</b><div class="muted" id="photoName">A sign, a label or a scene</div></div>
+      </label>
+      <div class="row" style="margin-top:12px">
+        <select class="field" id="testKind"><option value="ocr_test">Read text</option><option value="describe_test">Describe scene</option></select>
+        <button class="btn filled" id="runTest" disabled><svg class="ic"><use href="#i-play"/></svg>Run</button>
+      </div>
+      <img class="preview" id="preview" alt="Chosen photo" hidden>
       <div class="result" id="testResult" hidden></div>
     </section>
   </div>
 
   <div>
-    <section>
-      <h2>Live events <span class="muted small" id="evCount"></span></h2>
+    <section class="card">
+      <div class="card-head">
+        <div class="avatar av-primary"><svg class="ic"><use href="#i-activity"/></svg></div>
+        <h2>Live events</h2>
+        <span class="badge" id="evCount">0</span>
+        <span id="feedInfo"></span>
+      </div>
       <div class="toolbar">
-        <button class="chip" data-f="all" aria-pressed="true">All</button>
-        <button class="chip" data-f="msg" aria-pressed="false">Messages</button>
-        <button class="chip" data-f="conn" aria-pressed="false">Connections</button>
-        <button class="chip" data-f="error" aria-pressed="false">Errors</button>
-        <select id="stickFilter"><option value="">all sticks</option></select>
-        <input type="text" id="search" placeholder="search…" style="width:130px">
+        <button class="chip" data-f="all" aria-pressed="true"><svg class="ic sm check"><use href="#i-check"/></svg>All</button>
+        <button class="chip" data-f="msg" aria-pressed="false"><svg class="ic sm check"><use href="#i-check"/></svg>Messages</button>
+        <button class="chip" data-f="conn" aria-pressed="false"><svg class="ic sm check"><use href="#i-check"/></svg>Connections</button>
+        <button class="chip" data-f="error" aria-pressed="false"><svg class="ic sm check"><use href="#i-check"/></svg>Errors</button>
+        <select class="field" id="stickFilter" style="height:32px"><option value="">All sticks</option></select>
+        <label class="field" style="height:32px;width:160px"><svg class="ic sm muted"><use href="#i-search"/></svg><input type="text" id="search" placeholder="Search" style="margin-left:6px"></label>
         <span class="spacer" style="flex:1"></span>
-        <button id="pause" aria-pressed="false">Pause</button>
-        <button id="clear">Clear</button>
+        <button class="icon-btn" id="pause" aria-pressed="false" aria-label="Pause the feed" title="Pause"><svg class="ic"><use href="#i-pause"/></svg></button>
+        <button class="icon-btn" id="clear" aria-label="Clear the feed" title="Clear"><svg class="ic"><use href="#i-trash"/></svg></button>
       </div>
       <div class="feed" id="feed" aria-live="off"></div>
-      <p class="muted small" style="margin:6px 0 0">Click a line to see the full message. Newest at the top.</p>
     </section>
 
-    <section>
-      <h2>Server log</h2>
-      <div class="toolbar">
-        <label class="small"><input type="checkbox" id="warnOnly"> warnings and errors only</label>
+    <section class="card">
+      <div class="card-head">
+        <div class="avatar av-secondary"><svg class="ic"><use href="#i-terminal"/></svg></div>
+        <h2>Server log</h2>
+        <span class="spacer" style="flex:1"></span>
+        <button class="chip" id="warnOnly" aria-pressed="false"><svg class="ic sm check"><use href="#i-check"/></svg>Warnings and errors only</button>
       </div>
       <div class="logs" id="logs"></div>
     </section>
   </div>
 </main>
-<div class="toast" id="toast" role="status"></div>
+<div class="snack" id="snack" role="status"><svg class="ic" id="snackIc"><use href="#i-check"/></svg><span id="snackText"></span></div>
 
 <script>
 "use strict";
-// ---------- tiny DOM helper: text only, never innerHTML with server data ----------
+// ---------- DOM helpers: text only, never innerHTML with server data ----------
+const SVGNS = "http://www.w3.org/2000/svg";
 function h(tag, attrs, ...kids) {
   const el = document.createElement(tag);
   for (const [k, v] of Object.entries(attrs || {})) {
@@ -143,6 +347,35 @@ function h(tag, attrs, ...kids) {
   for (const k of kids.flat()) if (k != null && k !== false) el.append(k instanceof Node ? k : String(k));
   return el;
 }
+function icon(name, cls) {
+  const s = document.createElementNS(SVGNS, "svg"); s.setAttribute("class", "ic" + (cls ? " " + cls : ""));
+  s.setAttribute("aria-hidden", "true");
+  const u = document.createElementNS(SVGNS, "use"); u.setAttribute("href", "#i-" + name); s.append(u); return s;
+}
+// Info icon: extra details behind an (i) button. Click/Enter toggles; Escape or a click elsewhere closes.
+let openTip = null;
+function info(text, label, right) {
+  if (!text) return null;
+  const tip = h("div", {class: "tip", role: "tooltip", hidden: true}, text);
+  const btn = h("button", {type: "button", "aria-label": label || "More info", "aria-expanded": "false"}, icon("info"));
+  btn.addEventListener("click", (e) => {
+    e.stopPropagation();
+    const show = tip.hidden;
+    if (openTip && openTip !== tip) closeTip();
+    tip.hidden = !show; btn.setAttribute("aria-expanded", String(show)); openTip = show ? tip : null;
+  });
+  return h("span", {class: "info" + (right ? " right" : "")}, btn, tip);
+}
+function closeTip() {
+  if (!openTip) return;
+  openTip.hidden = true; openTip.previousElementSibling.setAttribute("aria-expanded", "false"); openTip = null;
+}
+document.addEventListener("click", (e) => { if (openTip && !openTip.parentElement.contains(e.target)) closeTip(); });
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeTip(); });
+function chip(cls, ico, text, tipText, tipLabel) {
+  return h("span", {class: "chip " + (cls || "")}, icon(ico, "sm"), text, info(tipText, tipLabel));
+}
+
 const $ = (id) => document.getElementById(id);
 const fmtTime = (t) => new Date(t * 1000).toLocaleTimeString([], {hour12: false});
 function ago(t, now) {
@@ -151,9 +384,10 @@ function ago(t, now) {
   if (s < 86400) return Math.floor(s / 3600) + " h " + Math.floor(s % 3600 / 60) + " min ago";
   return Math.floor(s / 86400) + " d ago";
 }
-function toast(text, bad) {
-  const t = $("toast"); t.textContent = text; t.style.background = bad ? "var(--bad)" : ""; t.classList.add("show");
-  clearTimeout(toast.timer); toast.timer = setTimeout(() => t.classList.remove("show"), 3500);
+function snack(text, bad) {
+  const t = $("snack"); $("snackText").textContent = text; t.classList.toggle("bad", !!bad);
+  $("snackIc").firstElementChild.setAttribute("href", bad ? "#i-error" : "#i-check");
+  t.classList.add("show"); clearTimeout(snack.timer); snack.timer = setTimeout(() => t.classList.remove("show"), 3500);
 }
 
 // ---------- state ----------
@@ -172,22 +406,22 @@ function send(op, args) {
 }
 async function act(op, args, okText) {
   const r = await send(op, args);
-  if (r.ok) toast(okText || "Done"); else toast(r.error || "Failed", true);
+  if (r.ok) snack(okText || "Done"); else snack(r.error || "Failed", true);
   return r;
 }
 
 // ---------- connection to the server ----------
 function setLive(state, text) {
-  const p = $("live"); p.firstElementChild.className = "dot " + state; p.lastElementChild.textContent = text;
+  const p = $("live"); p.className = "chip " + state; p.lastElementChild.textContent = text;
 }
 function connect() {
   const proto = location.protocol === "https:" ? "wss:" : "ws:";
   ws = new WebSocket(`${proto}//${location.host}/dashboard/ws`);
-  ws.onopen = () => { backoff = 1000; setLive("on", "live"); };
+  ws.onopen = () => { backoff = 1000; setLive("ok", "Live"); };
   ws.onmessage = (e) => onMessage(JSON.parse(e.data));
   ws.onclose = (e) => {
     if (e.code === 4401) { location.reload(); return; }          // signed out / session expired
-    setLive("off", "reconnecting…"); setTimeout(connect, backoff); backoff = Math.min(backoff * 2, 15000);
+    setLive("bad", "Reconnecting…"); setTimeout(connect, backoff); backoff = Math.min(backoff * 2, 15000);
   };
 }
 function onMessage(m) {
@@ -209,10 +443,18 @@ function onMessage(m) {
 // ---------- header ----------
 function renderHeader() {
   const s = S.server;
-  $("ver").textContent = `server ${s.version || "–"} · protocol ${s.protocol || "–"}`;
-  $("uptime").textContent = s.started_at ? "up " + ago(s.started_at, S.now).replace(" ago", "") : "up –";
-  const c = $("cloud"); c.replaceChildren(h("span", {class: "dot " + (s.cloud_reading ? "on" : "off")}),
-    s.cloud_reading ? "cloud reading on" : "cloud reading off (no GEMINI_API_KEY)");
+  $("ver").replaceChildren(chip("", "server", `Server ${s.version || "–"}`,
+    `Message protocol version ${s.protocol || "–"}. The cane and the phone app must speak the same version.`, "Server details"));
+  $("uptime").replaceChildren(chip("", "clock", s.started_at ? "Up " + ago(s.started_at, S.now).replace(" ago", "") : "Up –",
+    s.started_at ? "Running since " + new Date(s.started_at * 1000).toLocaleString() + "." : null, "Uptime details"));
+  $("cloud").replaceChildren(s.cloud_reading
+    ? chip("accent", "cloud", "Cloud reading on", "Gemini reads text and describes scenes for the cane through this server.", "Cloud reading details")
+    : chip("wait", "cloud-off", "Cloud reading off",
+           "No GEMINI_API_KEY is set on the server.\nThe cane still reads text with its own offline readers.", "Cloud reading details"));
+}
+function renderProblems() {
+  const p = S.server.config_problems || [];
+  $("problems").replaceChildren(...p.map(t => h("div", {class: "banner"}, icon("warning"), h("span", {}, h("b", {}, "Server setting: "), t))));
 }
 
 // ---------- sticks ----------
@@ -222,81 +464,115 @@ function stickNames() {
   return [...names].sort();
 }
 function devRow(c, role) {
-  if (!c) return h("div", {class: "dev"}, h("span", {class: "dot off"}),
-    h("span", {class: "muted"}, role === "pi" ? "Pi (cane) — offline" : "Phone app — offline"), h("span"));
+  const label = role === "pi" ? "Raspberry Pi (cane)" : "Phone app";
+  if (!c) return h("div", {class: "dev"},
+    h("div", {class: "avatar av-bad"}, icon(role === "pi" ? "chip" : "phone")),
+    h("div", {class: "grow"}, h("div", {class: "name"}, label.replace(" (cane)", "")), h("div", {class: "sub"}, "Offline")));
   return h("div", {class: "dev"},
-    h("span", {class: "dot on"}),
-    h("span", {}, h("b", {}, role === "pi" ? "Pi (cane)" : "Phone app"), " · ", c.device),
-    h("button", {class: "danger", title: "Close this connection (the device reconnects by itself)",
-      onclick: () => act("kick", {stick: c.stick, role}, `Disconnected ${role}`)}, "Disconnect"),
-    h("span", {class: "kv"}, `connected ${ago(c.connected_at, S.now)} · last message ${ago(c.last_seen, S.now)} · `
-      + `${c.received} received · ${c.dropped} dropped · ${c.queued} waiting${c.address ? " · " + c.address : ""}`));
+    h("div", {class: "avatar av-ok"}, icon(role === "pi" ? "chip" : "phone")),
+    h("div", {class: "grow"},
+      h("div", {class: "name"}, label.replace(" (cane)", ""), " · ", c.device),
+      h("div", {class: "sub"}, "Online · last message " + ago(c.last_seen, S.now))),
+    info(`Connected ${ago(c.connected_at, S.now)}\n${c.received} messages received\n${c.dropped} dropped (slow network)\n`
+       + `${c.queued} waiting to be sent${c.address ? "\nAddress: " + c.address : ""}`, label + " details", true),
+    h("button", {class: "btn text", title: "Close this connection",
+      onclick: () => act("kick", {stick: c.stick, role}, `Disconnected the ${role === "pi" ? "cane" : "phone"}`)},
+      icon("plug", "sm"), "Disconnect"),
+    info("The device reconnects by itself within a few seconds. Useful to test reconnection.", "About disconnect", true));
 }
-function lastRows(stick) {
-  const L = S.last[stick] || {}; const rows = [];
-  const add = (label, node) => rows.push(h("b", {}, label), h("span", {}, node));
-  if (L.status) add("Status", `${L.status.battery != null ? "battery " + L.status.battery + "% · " : ""}${L.status.mode ? "mode " + L.status.mode + " · " : ""}${ago(L.status.at, S.now)}`);
-  if (L.alert) add("Last alert", `[${L.alert.level}] ${L.alert.text} · ${ago(L.alert.at, S.now)}`);
-  if (L.ocr_result) add("Last read", `"${L.ocr_result.text}" (${L.ocr_result.source || "?"}) · ${ago(L.ocr_result.at, S.now)}`);
-  if (L.detection) add("Camera", `${(L.detection.objects || []).map(o => o.label + (o.zone ? " " + o.zone : "")).join(", ") || "nothing"} · ${ago(L.detection.at, S.now)}`);
-  if (L.location) add("Location", h("span", {}, h("a", {href: `https://www.openstreetmap.org/?mlat=${+L.location.lat}&mlon=${+L.location.lon}#map=18/${+L.location.lat}/${+L.location.lon}`,
-      target: "_blank", rel: "noopener"}, `${(+L.location.lat).toFixed(5)}, ${(+L.location.lon).toFixed(5)}`), ` from ${L.location.from} · ${ago(L.location.at, S.now)}`));
-  if (L.sos) add("SOS", h("span", {style: "color:var(--bad)"}, `SOS ${ago(L.sos.at, S.now)}`));
-  return rows.length ? h("div", {class: "last"}, rows) : h("div", {class: "muted small", style: "margin-top:6px"}, "No messages from this stick yet.");
+function fact(ico, label, value, tipText) {
+  return h("div", {class: "fact"}, h("div", {class: "lbl"}, icon(ico, "sm"), label, info(tipText, label + " details")),
+    h("div", {class: "val"}, value));
+}
+function facts(stick) {
+  const L = S.last[stick] || {}; const out = [];
+  if (L.status) {
+    const st = L.status; const bits = [];
+    if (st.battery != null) bits.push("battery " + st.battery + "%");
+    if (st.mode && st.mode !== "vision") bits.push("mode " + st.mode);
+    if (st.vision) bits.push("camera " + st.vision);
+    out.push(fact("bolt", "Status", bits.join(" · ") || "received",
+      [ago(st.at, S.now), st.fps != null ? st.fps + " frames/s" : null, st.cpu_temp_c != null ? "CPU " + st.cpu_temp_c + " °C" : null,
+       st.rss_mb != null ? "memory " + st.rss_mb + " MB" : null].filter(Boolean).join("\n")));
+  }
+  if (L.alert) out.push(fact("warning", "Last alert", L.alert.text, `Level: ${L.alert.level}\n${ago(L.alert.at, S.now)}`));
+  if (L.ocr_result) out.push(fact("read", "Last read", L.ocr_result.text ? `"${L.ocr_result.text}"` : "No readable text",
+      `Reader: ${L.ocr_result.source || "unknown"}${L.ocr_result.conf != null ? "\nConfidence: " + L.ocr_result.conf + "%" : ""}\n${ago(L.ocr_result.at, S.now)}`));
+  if (L.detection) out.push(fact("camera", "Camera sees",
+      (L.detection.objects || []).map(o => o.label + (o.zone ? " " + o.zone : "")).join(", ") || "nothing", ago(L.detection.at, S.now)));
+  if (L.location) out.push(fact("pin", "Location",
+      h("a", {href: `https://www.openstreetmap.org/?mlat=${+L.location.lat}&mlon=${+L.location.lon}#map=18/${+L.location.lat}/${+L.location.lon}`,
+              target: "_blank", rel: "noopener"}, `${(+L.location.lat).toFixed(5)}, ${(+L.location.lon).toFixed(5)}`),
+      `From the ${L.location.from === "pi" ? "cane" : "phone"}\n${ago(L.location.at, S.now)}`));
+  if (L.sos) out.push(fact("sos", "SOS", h("b", {style: "color:var(--error)"}, "SOS received"), ago(L.sos.at, S.now)));
+  return out.length ? h("div", {class: "facts"}, out)
+                    : h("div", {class: "muted", style: "margin-top:10px;font-size:13px"}, "No messages from this stick yet.");
 }
 function controls(stick, piOnline, phoneOnline) {
-  const cmdRow = h("div", {class: "row"});
-  const plain = ["read_text", "describe", "repeat", "stop", "sos_cancel"].filter(a => S.commands.includes(a));
-  const label = {read_text: "Read text", describe: "Describe", repeat: "Repeat last", stop: "Stop speaking", sos_cancel: "Cancel SOS"};
-  plain.forEach(a => cmdRow.append(h("button", {disabled: !piOnline, onclick: () => act("command", {stick, action: a}, `Sent "${label[a]}" to the cane`)}, label[a] || a)));
+  const L = {read_text: ["read", "Read text"], describe: ["eye", "Describe"], repeat: ["repeat", "Repeat"],
+             stop: ["mute", "Stop speaking"], sos_cancel: ["cancel", "Cancel SOS"]};
+  const cmdRow = h("div", {class: "row"}, Object.entries(L).filter(([a]) => S.commands.includes(a)).map(([a, [ic, label]]) =>
+    h("button", {class: "btn " + (a === "read_text" ? "filled" : "tonal"), disabled: !piOnline,
+      onclick: () => act("command", {stick, action: a}, `Sent "${label}" to the cane`)}, icon(ic), label)));
+  const modeIn = h("input", {type: "text", placeholder: "Mode, e.g. indoor", "aria-label": "Mode"});
+  const findIn = h("input", {type: "text", placeholder: "Object, e.g. door", "aria-label": "Object to find"});
+  const row2 = h("div", {class: "row", style: "margin-top:8px"},
+    h("label", {class: "field", style: "width:170px"}, modeIn),
+    h("button", {class: "btn tonal", disabled: !piOnline, onclick: () => modeIn.value.trim() && act("command", {stick, action: "set_mode", args: {mode: modeIn.value.trim()}}, "Mode sent")}, icon("tune"), "Set mode"),
+    h("label", {class: "field", style: "width:170px"}, findIn),
+    h("button", {class: "btn tonal", disabled: !piOnline, onclick: () => findIn.value.trim() && act("command", {stick, action: "find_object", args: {object: findIn.value.trim()}}, "Find sent")}, icon("search"), "Find"));
 
-  const modeIn = h("input", {type: "text", placeholder: "mode, e.g. indoor", style: "width:140px"});
-  const findIn = h("input", {type: "text", placeholder: "object, e.g. door", style: "width:140px"});
-  const row2 = h("div", {class: "row", style: "margin-top:6px"},
-    modeIn, h("button", {disabled: !piOnline, onclick: () => modeIn.value.trim() && act("command", {stick, action: "set_mode", args: {mode: modeIn.value.trim()}}, "Mode sent")}, "Set mode"),
-    findIn, h("button", {disabled: !piOnline, onclick: () => findIn.value.trim() && act("command", {stick, action: "find_object", args: {object: findIn.value.trim()}}, "Find sent")}, "Find"));
+  const lvl = h("select", {class: "field", "aria-label": "Alert level"}, S.levels.map(l => h("option", {value: l}, l)));
+  const alertTxt = h("input", {type: "text", value: "Test alert from the dashboard", "aria-label": "Alert text"});
+  const ocrTxt = h("input", {type: "text", value: "ROOM 204", "aria-label": "Reading text"});
+  const phoneRow = h("div", {class: "row"}, lvl, h("label", {class: "field", style: "flex:1;min-width:160px"}, alertTxt),
+    h("button", {class: "btn tertiary", disabled: !phoneOnline, onclick: () => act("simulate", {stick, as: "pi", msg: {type: "alert", level: lvl.value, text: alertTxt.value}}, "Test alert sent to the phone")}, icon("send"), "Send alert"));
+  const phoneRow2 = h("div", {class: "row", style: "margin-top:8px"}, h("label", {class: "field", style: "flex:1;min-width:160px"}, ocrTxt),
+    h("button", {class: "btn tertiary", disabled: !phoneOnline, onclick: () => act("simulate", {stick, as: "pi", msg: {type: "ocr_result", text: ocrTxt.value, source: "dashboard", conf: 99}}, "Test reading sent to the phone")}, icon("read"), "Send reading"),
+    h("button", {class: "btn danger", disabled: !phoneOnline, onclick: () => confirm("Send a TEST SOS to the phone app? If the app calls or messages someone, they will be contacted.") &&
+      act("simulate", {stick, as: "pi", msg: {type: "sos", text: "TEST SOS from the dashboard"}}, "Test SOS sent")}, icon("sos"), "Test SOS"));
 
-  const lvl = h("select", {}, S.levels.map(l => h("option", {value: l}, l)));
-  const alertTxt = h("input", {type: "text", placeholder: "alert text", value: "Test alert from the dashboard", style: "flex:1"});
-  const ocrTxt = h("input", {type: "text", placeholder: "text the cane 'read'", value: "ROOM 204", style: "flex:1"});
-  const phoneRow = h("div", {class: "row"}, lvl, alertTxt,
-    h("button", {disabled: !phoneOnline, onclick: () => act("simulate", {stick, as: "pi", msg: {type: "alert", level: lvl.value, text: alertTxt.value}}, "Test alert sent to the phone")}, "Send alert"));
-  const phoneRow2 = h("div", {class: "row", style: "margin-top:6px"}, ocrTxt,
-    h("button", {disabled: !phoneOnline, onclick: () => act("simulate", {stick, as: "pi", msg: {type: "ocr_result", text: ocrTxt.value, source: "dashboard", conf: 99}}, "Test reading sent to the phone")}, "Send reading"),
-    h("button", {class: "danger", disabled: !phoneOnline, onclick: () => confirm("Send a TEST SOS to the phone app? If the app calls or messages someone, they will be contacted.") &&
-      act("simulate", {stick, as: "pi", msg: {type: "sos", text: "TEST SOS from the dashboard"}}, "Test SOS sent")}, "Test SOS"));
+  const lat = h("input", {type: "number", step: "any", placeholder: "Latitude", "aria-label": "Latitude"});
+  const lon = h("input", {type: "number", step: "any", placeholder: "Longitude", "aria-label": "Longitude"});
+  const piRow = h("div", {class: "row"}, h("label", {class: "field", style: "width:140px"}, lat), h("label", {class: "field", style: "width:140px"}, lon),
+    h("button", {class: "btn tonal", disabled: !piOnline, onclick: () => act("simulate", {stick, as: "phone", msg: {type: "location", lat: +lat.value, lon: +lon.value}}, "Location sent to the cane")}, icon("pin"), "Send to cane"));
 
-  const lat = h("input", {type: "number", step: "any", placeholder: "lat", style: "width:110px"});
-  const lon = h("input", {type: "number", step: "any", placeholder: "lon", style: "width:110px"});
-  const piRow = h("div", {class: "row"}, lat, lon,
-    h("button", {disabled: !piOnline, onclick: () => act("simulate", {stick, as: "phone", msg: {type: "location", lat: +lat.value, lon: +lon.value}}, "Location sent to the cane")}, "Send location to cane"));
-
-  return h("div", {class: "ctrl"},
-    h("h3", {style: "margin-top:0"}, "Control the cane (like the phone app does)"), cmdRow, row2,
-    h("h3", {}, "Test the phone app (as if the cane sent it)"), phoneRow, phoneRow2,
-    h("h3", {}, "Test the cane (as if the phone sent it)"), piRow);
+  return h("div", {},
+    h("div", {class: "section-label"}, icon("cane", "sm"), "Control the cane",
+      info("The same commands the phone app sends.\nSo far the cane carries out Read text; the others arrive with later phases.", "About cane commands")),
+    cmdRow, row2,
+    h("div", {class: "section-label"}, icon("phone", "sm"), "Test the phone app",
+      info("Sends messages to the phone app as if the cane sent them. They are marked as tests.", "About phone tests")),
+    phoneRow, phoneRow2,
+    h("div", {class: "section-label"}, icon("pin", "sm"), "Test the cane",
+      info("Sends a location to the cane as if the phone sent it.", "About cane tests")),
+    piRow);
 }
 function renderSticks() {
   const box = $("sticks"); const names = stickNames();
   const sel = $("stickFilter"); const cur = sel.value;
-  sel.replaceChildren(h("option", {value: ""}, "all sticks"), ...names.map(n => h("option", {value: n}, n))); sel.value = cur;
-  if (!names.length) { box.replaceChildren(h("div", {class: "empty"}, "No devices configured. Set VISIONAV_DEVICES on the server.")); return; }
-  // don't rebuild while the user is typing in a control
-  if (box.contains(document.activeElement) && document.activeElement.matches("input, select")) { updateDevRowsOnly(); return; }
+  sel.replaceChildren(h("option", {value: ""}, "All sticks"), ...names.map(n => h("option", {value: n}, n))); sel.value = cur;
+  if (!$("sticksInfo").firstChild) $("sticksInfo").replaceChildren(info("A stick is one cane with its Pi and phone app.\nDevices log in with their own token from VISIONAV_DEVICES; tokens are never shown here.", "About sticks"));
+  if (!names.length) { box.replaceChildren(h("div", {class: "empty"}, icon("plug"), "No devices configured. Set VISIONAV_DEVICES on the server.")); return; }
+  // don't rebuild while the user is typing in a control or reading a tooltip
+  const typing = box.contains(document.activeElement) && document.activeElement.matches("input, select");
+  if (typing || (openTip && box.contains(openTip))) { updateDevRowsOnly(); return; }
   box.replaceChildren(...names.map(stick => {
     const pis = S.connections.filter(c => c.stick === stick && c.role === "pi");
     const phones = S.connections.filter(c => c.stick === stick && c.role === "phone");
     const cfg = S.configured[stick] || {pi: 0, phone: 0};
     return h("div", {class: "stick", "data-stick": stick},
-      h("div", {class: "stick-title"}, h("span", {class: "dot " + (pis.length ? "on" : "off")}), stick,
-        h("span", {class: "muted small", style: "font-weight:400"}, `· ${cfg.pi} Pi, ${cfg.phone} phone token(s) configured`)),
-      h("div", {class: "devs"}, pis.length ? pis.map(c => devRow(c, "pi")) : devRow(null, "pi"),
+      h("div", {class: "stick-title"}, h("div", {class: "avatar " + (pis.length ? "av-ok" : "av-bad")}, icon("cane")), stick,
+        h("span", {class: "chip " + (pis.length ? "ok" : "bad"), style: "height:26px"}, pis.length ? "Cane online" : "Cane offline"),
+        info(`${cfg.pi} Pi token and ${cfg.phone} phone token configured for this stick.`, "Stick details")),
+      h("div", {class: "devs", style: "margin-top:6px"}, pis.length ? pis.map(c => devRow(c, "pi")) : devRow(null, "pi"),
         phones.length ? phones.map(c => devRow(c, "phone")) : devRow(null, "phone")),
-      lastRows(stick), controls(stick, pis.length > 0, phones.length > 0));
+      facts(stick), controls(stick, pis.length > 0, phones.length > 0));
   }));
 }
 function updateDevRowsOnly() {
   document.querySelectorAll(".stick").forEach(card => {
+    if (openTip && card.contains(openTip)) return;
     const stick = card.dataset.stick;
     const pis = S.connections.filter(c => c.stick === stick && c.role === "pi");
     const phones = S.connections.filter(c => c.stick === stick && c.role === "phone");
@@ -304,61 +580,76 @@ function updateDevRowsOnly() {
       phones.length ? phones.map(c => devRow(c, "phone")) : devRow(null, "phone"));
   });
 }
-function renderProblems() {
-  const p = S.server.config_problems || [];
-  $("problems").replaceChildren(...p.map(t => h("div", {class: "warnbox"}, "Server setting: " + t)));
-}
 
 // ---------- events ----------
-function evSummary(ev) {
-  if (ev.kind === "conn") return `${ev.role} ${ev.device || ""} ${ev.online ? "connected" : "disconnected"}${ev.note ? " (" + ev.note + ")" : ""}${ev.address ? " from " + ev.address : ""}`;
-  if (ev.kind === "error") return `${ev.code}: ${ev.message}`;
-  if (ev.kind === "test") return `${ev.what}: ${ev.result.ok ? '"' + ev.result.text + '"' : ev.result.error}`;
+const KIND = { conn: ["plug", "av-primary"], error: ["error", "av-bad"], test: ["flask", "av-tertiary"] };
+const MSGICON = { alert: "warning", ocr_result: "read", detection: "camera", status: "bolt", location: "pin", sos: "sos",
+                  command: "send", ocr_reply: "read", describe_reply: "eye", ocr_request: "upload", describe_request: "upload" };
+function evParts(ev) {
+  // -> [title, text, extra details for the (i), tag]
+  if (ev.kind === "conn") return [ev.online ? "Connected" : "Disconnected", `${ev.role} ${ev.device || ""}`.trim(),
+    [ev.note, ev.address ? "Address: " + ev.address : null, ev.dropped ? ev.dropped + " messages dropped" : null].filter(Boolean).join("\n"), null];
+  if (ev.kind === "error") return [ev.code || "error", ev.message || "", ev.raw ? "Received: " + ev.raw : null, null];
+  if (ev.kind === "test") return [ev.what === "ocr_test" ? "Reading test" : "Describe test",
+    ev.result.ok ? `"${ev.result.text}"` : ev.result.error, [ev.result.model, ev.result.ms != null ? ev.result.ms + " ms" : null].filter(Boolean).join("\n"), null];
   const m = ev.msg || {};
-  const extra = m.text != null ? ` "${m.text}"` : m.action ? " " + m.action : m.objects ? " " + m.objects.map(o => o.label).join(", ")
-    : m.lat != null ? ` ${m.lat}, ${m.lon}` : m.error ? " " + m.error : "";
-  return `${m.type}${extra}${ev.delivered != null ? " → delivered to " + ev.delivered : ""}${m.simulated ? " (test)" : ""}`;
+  const text = m.text != null && m.text !== "" ? `"${m.text}"` : m.action ? m.action.replace("_", " ")
+    : m.objects ? m.objects.map(o => o.label).join(", ") || "nothing" : m.lat != null ? `${m.lat}, ${m.lon}` : m.error || "";
+  const extra = [m.level ? "Level: " + m.level : null, m.source ? "Reader: " + m.source : null,
+    m.from ? "From: " + m.from : null, ev.delivered != null ? `Delivered to ${ev.delivered} device(s)` : null].filter(Boolean).join("\n");
+  return [(m.type || "message").replace("_", " "), text, extra, m.simulated ? "test" : null];
 }
 function matches(ev) {
-  const f = S.filter;
-  if (f !== "all" && ev.kind !== f) return false;
+  if (S.filter !== "all" && ev.kind !== S.filter) return false;
   const st = $("stickFilter").value; if (st && ev.stick !== st) return false;
   const q = $("search").value.trim().toLowerCase(); if (q && !JSON.stringify(ev).toLowerCase().includes(q)) return false;
   return true;
 }
 function evRow(ev) {
-  const cls = "ev " + (ev.kind === "error" ? "err" : ev.kind === "conn" ? "conn" : ev.kind === "test" ? "test" : "");
-  const dir = ev.dir === "out" ? "→" : ev.dir === "in" ? "←" : "·";
-  const typ = ev.kind === "msg" ? (ev.msg && ev.msg.type) : ev.kind;
-  const row = h("div", {class: cls, title: "click for details"},
-    h("span", {class: "muted"}, fmtTime(ev.t)), h("span", {}, ev.stick || ""), h("span", {class: "muted"}, ev.role || ""),
-    h("span", {class: "muted"}, dir), h("span", {}, h("span", {class: "typ"}, typ), " ",
-      ev.kind === "msg" ? evSummary(ev).slice(String(typ).length).trim() : evSummary(ev)));
-  row.addEventListener("click", () => {
+  const [ico, av] = ev.kind === "msg" ? [MSGICON[(ev.msg || {}).type] || "activity",
+      (ev.msg || {}).type === "alert" && (ev.msg.level === "high" || ev.msg.level === "critical") ? "av-bad"
+      : ev.dir === "out" ? "av-tertiary" : "av-secondary"] : (KIND[ev.kind] || ["activity", "av-secondary"]);
+  const [title, text, extra, tag] = evParts(ev);
+  const who = [ev.stick !== "?" ? ev.stick : null, ev.role, ev.dir === "out" ? "→ to device" : ev.dir === "in" ? "← from device" : null].filter(Boolean).join(" · ");
+  const row = h("div", {class: "ev", tabindex: "0"},
+    h("div", {class: "ico " + av}, icon(ico)),
+    h("div", {class: "main"},
+      h("div", {class: "top"}, h("span", {class: "typ"}, title), tag ? h("span", {class: "tag"}, tag) : null,
+        h("span", {class: "who"}, who), info(extra, "Event details")),
+      h("div", {class: "txt"}, text)),
+    h("span", {class: "time"}, fmtTime(ev.t)));
+  const toggle = (e) => {
+    if (e.target.closest(".info")) return;
     const pre = row.querySelector("pre"); if (pre) { pre.remove(); return; }
     row.append(h("pre", {}, JSON.stringify(ev, null, 2)));
-  });
+  };
+  row.addEventListener("click", toggle);
+  row.addEventListener("keydown", (e) => { if (e.key === "Enter") toggle(e); });
   return row;
 }
 function prependEvent(ev) {
+  $("evCount").textContent = S.events.length;
   if (!matches(ev)) return;
-  const feed = $("feed"); feed.prepend(evRow(ev));
+  const feed = $("feed"); if (feed.firstElementChild && feed.firstElementChild.classList.contains("empty")) feed.replaceChildren();
+  feed.prepend(evRow(ev));
   while (feed.childElementCount > 600) feed.lastElementChild.remove();
-  $("evCount").textContent = `(${S.events.length})`;
 }
 function renderEvents() {
   const feed = $("feed"); const list = S.events.filter(matches).slice(-600).reverse();
-  feed.replaceChildren(...(list.length ? list.map(evRow) : [h("div", {class: "empty"}, "No events yet.")]));
-  $("evCount").textContent = `(${S.events.length})`;
+  feed.replaceChildren(...(list.length ? list.map(evRow) : [h("div", {class: "empty"}, icon("activity"), "No events yet.")]));
+  $("evCount").textContent = S.events.length;
+  if (!$("feedInfo").firstChild) $("feedInfo").replaceChildren(info("Everything the devices send and receive, newest first.\nClick a line to see the full message.", "About live events"));
 }
-document.querySelectorAll(".toolbar .chip").forEach(b => b.addEventListener("click", () => {
-  document.querySelectorAll(".toolbar .chip").forEach(x => x.setAttribute("aria-pressed", String(x === b)));
+document.querySelectorAll(".toolbar .chip[data-f]").forEach(b => b.addEventListener("click", () => {
+  document.querySelectorAll(".toolbar .chip[data-f]").forEach(x => x.setAttribute("aria-pressed", String(x === b)));
   S.filter = b.dataset.f; renderEvents();
 }));
 $("stickFilter").addEventListener("change", renderEvents);
 $("search").addEventListener("input", renderEvents);
 $("pause").addEventListener("click", (e) => {
-  S.paused = !S.paused; e.target.setAttribute("aria-pressed", String(S.paused)); e.target.textContent = S.paused ? "Resume" : "Pause";
+  const b = e.currentTarget; S.paused = !S.paused; b.setAttribute("aria-pressed", String(S.paused));
+  b.setAttribute("aria-label", S.paused ? "Resume the feed" : "Pause the feed"); b.title = S.paused ? "Resume" : "Pause";
+  b.firstElementChild.firstElementChild.setAttribute("href", S.paused ? "#i-play" : "#i-pause");
   if (!S.paused) renderEvents();
 });
 $("clear").addEventListener("click", () => { S.events = []; renderEvents(); });
@@ -366,17 +657,23 @@ $("clear").addEventListener("click", () => { S.events = []; renderEvents(); });
 // ---------- server log ----------
 function addLog(line) {
   const logs = $("logs");
-  const el = h("div", {class: "ln " + line.level, "data-level": line.level}, `${fmtTime(line.t)} ${line.level.padEnd(7)} ${line.logger.replace("visionav.", "")}: ${line.text}`);
-  if ($("warnOnly").checked && line.level === "INFO") el.hidden = true;
+  const el = h("div", {class: "ln " + line.level, "data-level": line.level}, h("span", {class: "lv"}, line.level),
+    ` ${fmtTime(line.t)} ${line.logger.replace("visionav.", "")}: ${line.text}`);
+  if ($("warnOnly").getAttribute("aria-pressed") === "true" && line.level === "INFO") el.hidden = true;
   logs.prepend(el); while (logs.childElementCount > 500) logs.lastElementChild.remove();
 }
-$("warnOnly").addEventListener("change", () => document.querySelectorAll("#logs .ln").forEach(el => el.hidden = $("warnOnly").checked && el.dataset.level === "INFO"));
+$("warnOnly").addEventListener("click", (e) => {
+  const b = e.currentTarget; const on = b.getAttribute("aria-pressed") !== "true"; b.setAttribute("aria-pressed", String(on));
+  document.querySelectorAll("#logs .ln").forEach(el => el.hidden = on && el.dataset.level === "INFO");
+});
 
 // ---------- cloud reading test ----------
 let photoB64 = null;
+$("testInfo").replaceChildren(info("Sends one photo to Gemini through this server, the same way the cane does.\nNeeds GEMINI_API_KEY on the server.", "About the reading test"));
 $("photo").addEventListener("change", async (e) => {
   const file = e.target.files[0]; photoB64 = null; $("runTest").disabled = true; $("testResult").hidden = true;
   if (!file) return;
+  $("photoName").textContent = file.name;
   const img = new Image(); const url = URL.createObjectURL(file); img.src = url; await img.decode();
   const scale = Math.min(1, 1600 / Math.max(img.width, img.height));
   const cv = document.createElement("canvas"); cv.width = Math.round(img.width * scale); cv.height = Math.round(img.height * scale);
@@ -386,18 +683,19 @@ $("photo").addEventListener("change", async (e) => {
 });
 $("runTest").addEventListener("click", async () => {
   if (!photoB64) return;
-  const btn = $("runTest"); btn.disabled = true; btn.textContent = "Reading…";
+  const btn = $("runTest"); btn.disabled = true; btn.lastChild.textContent = "Reading…";
   const r = await send($("testKind").value, {image_b64: photoB64});
-  btn.disabled = false; btn.textContent = "Run";
+  btn.disabled = false; btn.lastChild.textContent = "Run";
   const box = $("testResult"); box.hidden = false;
-  if (!r.ok) { box.textContent = "Failed: " + (r.error || "?"); return; }
+  if (!r.ok) { box.className = "result bad"; box.replaceChildren(icon("error"), h("span", {}, "Failed: " + (r.error || "?"))); return; }
   const x = r.result;
-  box.textContent = x.ok ? `${x.text}\n\n${Math.round(x.conf)}% sure · ${x.model} · ${x.ms} ms`
-                         : `Not read: ${x.error}${x.model ? " · " + x.model : ""} · ${x.ms} ms`;
+  const details = [x.conf != null ? Math.round(x.conf) + "% sure" : null, x.model, x.ms != null ? x.ms + " ms" : null].filter(Boolean).join("\n");
+  box.className = "result " + (x.ok ? "ok" : "bad");
+  box.replaceChildren(icon(x.ok ? "check" : "error"), h("span", {style: "flex:1"}, x.ok ? x.text : "Not read: " + x.error), info(details, "Reading details", true));
 });
 
 function renderAll() { renderHeader(); renderProblems(); renderSticks(); renderEvents(); }
-setInterval(() => { S.now += 1; renderHeader(); }, 1000);
+setInterval(() => { S.now += 1; if (!(openTip && document.querySelector("header").contains(openTip))) renderHeader(); }, 1000);
 connect();
 </script>
 </body>
