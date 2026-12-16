@@ -246,6 +246,7 @@ def test_voice_assistant_ticket_phone_only_key_never_leaves_server():
         method, url, body, headers = calls[-1]
         assert url.endswith("/v1beta/auth_tokens") and headers["x-goog-api-key"] == "AIza-test-key"
         assert body["uses"] == 1 and body["liveConnectConstraints"]["model"] == "models/gemini-3.8-live"
+        assert body["liveConnectConstraints"]["config"]["responseModalities"] == ["AUDIO"]
         assert "AIza-test-key" not in json.dumps(r)                       # the key itself never goes out
         shown = json.dumps(list(app.state.hub.events))
         assert "ephemeral-123" not in shown and "AIza" not in shown       # dashboard copy has no secrets
@@ -273,6 +274,33 @@ def test_voice_assistant_ticket_phone_only_key_never_leaves_server():
         await p3.send({"type": "live_token_request", "request_id": "d"})
         r = await p3.recv_type("live_token_reply")
         assert not r["ok"] and "not set up" in r["error"]
+    run(go())
+
+
+def test_voice_ticket_falls_back_to_plain_token_and_explains_errors():
+    async def go():
+        seen = []
+
+        def http(method, url, body, headers, timeout):
+            b = json.loads(body)
+            seen.append(b)
+            if "liveConnectConstraints" in b:
+                return 400, json.dumps({"error": {"message": "Invalid JSON payload"}}).encode()
+            return 200, json.dumps({"name": "auth_tokens/plain"}).encode()
+
+        app = app_with(Gemini("k", http=http))
+        phone, _ = await login(app, PHONE_T, "phone")
+        await phone.send({"type": "live_token_request", "request_id": "a", "mode": "fast"})
+        r = await phone.recv_type("live_token_reply")
+        assert r["ok"] and r["token"] == "auth_tokens/plain" and len(seen) == 2
+
+        def bad(method, url, body, headers, timeout):
+            return 400, json.dumps({"error": {"message": "API key not valid"}}).encode()
+        app2 = app_with(Gemini("k", http=bad))
+        p2, _ = await login(app2, PHONE_T, "phone")
+        await p2.send({"type": "live_token_request", "request_id": "b"})
+        r = await p2.recv_type("live_token_reply")
+        assert not r["ok"] and r["error"] == "gemini error 400 (API key not valid)"
     run(go())
 
 

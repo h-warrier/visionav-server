@@ -181,19 +181,26 @@ class Gemini:
         def iso(t: float) -> str:
             return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(t))
 
-        body = json.dumps({
-            "uses": 1,
-            "newSessionExpireTime": iso(now + session_window_s),
-            "expireTime": iso(now + lifetime_s),
-            "liveConnectConstraints": {"model": f"models/{model}"},
-        }).encode()
-        try:
-            status, raw = self.http("POST", f"{API}/auth_tokens", body, self._headers(), self.timeout_s)
-        except Exception as e:
-            return {"ok": False, "token": None, "expires_in": 0, "error": f"gemini not reachable ({type(e).__name__})"}
+        basic = {"uses": 1, "expireTime": iso(now + lifetime_s), "newSessionExpireTime": iso(now + session_window_s)}
+        locked = dict(basic, liveConnectConstraints={
+            "model": f"models/{model}",
+            "config": {"sessionResumption": {}, "responseModalities": ["AUDIO"]},
+        })
+        status, raw = 0, b""
+        # Locked to the model first (as in Google's example); if Google rejects that form, a plain token.
+        for body in (locked, basic):
+            try:
+                status, raw = self.http("POST", f"{API}/auth_tokens", json.dumps(body).encode(), self._headers(), self.timeout_s)
+            except Exception as e:
+                return {"ok": False, "token": None, "expires_in": 0, "error": f"gemini not reachable ({type(e).__name__})"}
+            if status != 400:
+                break
+            log.warning("live token: gemini 400 for %s form: %s", "locked" if body is locked else "plain", _gemini_error(raw))
         if status != 200:
-            log.warning("live token: gemini answered %s", status)
-            return {"ok": False, "token": None, "expires_in": 0, "error": f"gemini error {status}"}
+            why = _gemini_error(raw)
+            log.warning("live token: gemini answered %s: %s", status, why)
+            return {"ok": False, "token": None, "expires_in": 0,
+                    "error": f"gemini error {status}" + (f" ({why})" if why else "")}
         try:
             token = json.loads(raw or b"{}").get("name")
         except ValueError:
@@ -201,3 +208,11 @@ class Gemini:
         if not token:
             return {"ok": False, "token": None, "expires_in": 0, "error": "gemini gave no token"}
         return {"ok": True, "token": token, "expires_in": lifetime_s, "error": None}
+
+
+def _gemini_error(raw: bytes) -> str:
+    """Google's own error message (never contains the key), shortened for logs and the phone."""
+    try:
+        return str(json.loads(raw or b"{}").get("error", {}).get("message", ""))[:160]
+    except (ValueError, AttributeError):
+        return ""
