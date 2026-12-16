@@ -55,6 +55,12 @@ The message format is in [`visionav_server/protocol.py`](visionav_server/protoco
 | `VISIONAV_DEVICES` | `stick1:pi:<token>,stick1:phone:<token>` — make tokens with `python -m visionav_server.make_token` |
 | `GEMINI_API_KEY` | optional, free from [aistudio.google.com/apikey](https://aistudio.google.com/apikey) |
 | `GEMINI_MODEL` | optional; otherwise a fast flash-lite model is picked automatically |
+| `GEMINI_LIVE_MODEL` | optional; phone voice assistant, Fast mode (default `gemini-3.8-live`) |
+| `GEMINI_LIVE_THINKING_MODEL` | optional; phone voice assistant, Thinking mode (default `gemini-3.8-live-extended-thinking`) |
+
+The phone's voice assistant asks the server for a short-lived Gemini Live ticket (an ephemeral token, single use,
+30 minutes, at most one every 3 s and 40 an hour per phone) and then talks to Google directly. The key itself
+never leaves the server, and tickets are never shown on the dashboard.
 | `DASHBOARD_PASSWORD` | password for the dashboard; without it the dashboard is off |
 
 ## Run locally

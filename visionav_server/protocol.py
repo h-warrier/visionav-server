@@ -31,6 +31,10 @@ dashboard, 4001 replaced by a newer connection from the same phone (same device 
 
 Either device -> server (answered by the server itself, never forwarded):
     ocr_request       {request_id, image_b64}               JPEG, base64. Server reads it with Gemini.
+    live_token_request {request_id, mode: "fast"|"thinking"} phone only: a short-lived Gemini Live ticket
+    server -> phone   live_token_reply {request_id, ok, token?, model?, expires_in?, error?}
+                      The phone then talks to Google's Live API directly with that ticket (voice assistant);
+                      the Gemini key itself never leaves the server.
     describe_request  {request_id, image_b64, question?}    short scene description for a blind user
     server -> sender  ocr_reply / describe_reply {request_id, ok, text, conf?, error?}
 
@@ -60,10 +64,11 @@ CLIENT_MESSAGES: Dict[str, Tuple[Tuple[str, ...], Tuple[str, ...]]] = {
     "command": (("phone",), ("action",)),
     "ocr_request": (ROLES, ("request_id", "image_b64")),
     "describe_request": (ROLES, ("request_id", "image_b64")),
+    "live_token_request": (("phone",), ("request_id",)),
     "ping": (ROLES, ()),
 }
 
-SERVER_MESSAGES = ("welcome", "peer", "error", "ocr_reply", "describe_reply", "pong")
+SERVER_MESSAGES = ("welcome", "peer", "error", "ocr_reply", "describe_reply", "live_token_reply", "pong")
 
 # where each forwarded message goes: sender role -> receiver role
 FORWARD = {
@@ -73,7 +78,8 @@ FORWARD = {
 # sent to the other role whoever sends it
 FORWARD_TO_OTHER = ("location", "sos")
 # handled by the server itself
-SERVER_HANDLED = ("hello", "ocr_request", "describe_request", "ping")
+SERVER_HANDLED = ("hello", "ocr_request", "describe_request", "live_token_request", "ping")
+LIVE_MODES = ("fast", "thinking")
 
 COMMAND_ACTIONS = ("read_text", "describe", "set_mode", "find_object", "repeat", "stop", "sos_cancel")
 ALERT_LEVELS = ("info", "high", "critical")

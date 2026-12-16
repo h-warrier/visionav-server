@@ -11,8 +11,10 @@ Run locally:   uvicorn visionav_server.app:app --port 8000
 from __future__ import annotations
 
 import asyncio
+import collections
 import logging
 import os
+import time
 
 from starlette.applications import Starlette
 from starlette.responses import JSONResponse
@@ -42,7 +44,7 @@ def create_app(settings: C.Settings = None, gemini: Gemini = None) -> Starlette:
         return JSONResponse({
             "ok": True, "service": "visionav-server", "version": __version__,
             "protocol": P.PROTOCOL_VERSION, "devices_configured": len(settings.devices),
-            "cloud_reading": gemini.enabled, "sticks_online": len(hub.sticks),
+            "cloud_reading": gemini.enabled, "voice_assistant": gemini.enabled, "sticks_online": len(hub.sticks),
             "dashboard": bool(settings.dashboard_password),
         })
 
@@ -66,6 +68,31 @@ def create_app(settings: C.Settings = None, gemini: Gemini = None) -> Starlette:
                        conf=res["conf"], error=res["error"], ms=res["ms"])
         conn.push(P.dumps(reply))
         hub.record(conn, reply, "out")
+
+    async def handle_live_token(conn: Conn, msg: dict, issued: collections.deque) -> None:
+        rid = str(msg["request_id"])[:64]
+        mode = msg.get("mode", "fast")
+
+        def reply(**kw):
+            r = P.make("live_token_reply", request_id=rid, **kw)
+            conn.push(P.dumps(r))
+            hub.record(conn, r, "out")              # brief() drops the token from the dashboard copy
+
+        if mode not in P.LIVE_MODES:
+            return reply(ok=False, error="mode must be fast or thinking")
+        now = time.time()
+        while issued and now - issued[0] > 3600:
+            issued.popleft()
+        if (issued and now - issued[-1] < 3) or len(issued) >= 40:
+            return reply(ok=False, error="too many assistant sessions, try again in a moment")
+        issued.append(now)
+        model = settings.gemini_live_model if mode == "fast" else settings.gemini_live_thinking_model
+        res = await asyncio.to_thread(gemini.live_token, model)
+        if res["ok"]:
+            log.info("%s %s: voice assistant ticket (%s)", conn.stick, conn.device, model)
+            reply(ok=True, token=res["token"], model=model, expires_in=res["expires_in"])
+        else:
+            reply(ok=False, model=model, error=res["error"])
 
     async def ws_endpoint(ws: WebSocket):
         await ws.accept()
@@ -108,7 +135,7 @@ def create_app(settings: C.Settings = None, gemini: Gemini = None) -> Starlette:
         await hub.add(conn)
         conn.push(P.dumps(P.make("welcome", stick=dev.stick, role=dev.role,
                                  protocol=P.PROTOCOL_VERSION, peers=hub.online(dev.stick),
-                                 cloud_reading=gemini.enabled)))
+                                 cloud_reading=gemini.enabled, voice_assistant=gemini.enabled)))
 
         async def sender():
             while True:
@@ -117,6 +144,8 @@ def create_app(settings: C.Settings = None, gemini: Gemini = None) -> Starlette:
 
         send_task = asyncio.create_task(sender())
         busy = set()                         # at most one image request per connection at a time
+        live_issued: collections.deque = collections.deque()   # voice-assistant tickets, for the rate limit
+        live_tasks = set()
         try:
             while True:
                 raw = await ws.receive_text()
@@ -131,6 +160,10 @@ def create_app(settings: C.Settings = None, gemini: Gemini = None) -> Starlette:
                 t = msg["type"]
                 if t == "ping":
                     conn.push(P.dumps(P.make("pong")))
+                elif t == "live_token_request":
+                    task = asyncio.create_task(handle_live_token(conn, msg, live_issued))
+                    live_tasks.add(task)
+                    task.add_done_callback(live_tasks.discard)
                 elif t in ("ocr_request", "describe_request"):
                     if busy:
                         conn.push(P.dumps(P.make(t.replace("request", "reply"),
@@ -147,7 +180,7 @@ def create_app(settings: C.Settings = None, gemini: Gemini = None) -> Starlette:
         finally:
             hub.remove(conn)
             send_task.cancel()
-            for t in list(busy):
+            for t in list(busy) + list(live_tasks):
                 t.cancel()
 
     app = Starlette(routes=[Route("/health", health), WebSocketRoute("/ws", ws_endpoint),

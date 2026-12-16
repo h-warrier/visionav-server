@@ -6,6 +6,8 @@ visionav_server/config.py  —  settings, all from environment variables (never 
                        Make tokens with:  python -m visionav_server.make_token
     GEMINI_API_KEY     free key from aistudio.google.com/apikey (optional: without it, text reading
                        and scene description answer "not available" and the stick reads offline)
+    GEMINI_LIVE_MODEL           optional; voice assistant, fast mode   (default gemini-3.8-live)
+    GEMINI_LIVE_THINKING_MODEL  optional; voice assistant, thinking mode (default gemini-3.8-live-extended-thinking)
     GEMINI_MODEL       optional; default: picked automatically (a fast "flash-lite" model)
     DASHBOARD_PASSWORD password for the debug dashboard at "/" (without it the dashboard is off)
     PORT               set by the host (Render / Railway); 8000 locally
@@ -37,6 +39,8 @@ class Settings:
     devices: Dict[str, Device] = field(default_factory=dict)     # token -> device
     gemini_key: Optional[str] = None
     gemini_model: Optional[str] = None
+    gemini_live_model: str = "gemini-3.8-live"
+    gemini_live_thinking_model: str = "gemini-3.8-live-extended-thinking"
     dashboard_password: Optional[str] = None
     hello_timeout_s: float = 5.0
     send_queue: int = 64              # per connection; a slow phone never blocks the stick
@@ -84,5 +88,8 @@ def load(env: Optional[Dict[str, str]] = None) -> Settings:
     return Settings(devices=devices,
                     gemini_key=(env.get("GEMINI_API_KEY") or "").strip() or None,
                     gemini_model=(env.get("GEMINI_MODEL") or "").strip() or None,
+                    gemini_live_model=(env.get("GEMINI_LIVE_MODEL") or "").strip() or "gemini-3.8-live",
+                    gemini_live_thinking_model=(env.get("GEMINI_LIVE_THINKING_MODEL") or "").strip()
+                    or "gemini-3.8-live-extended-thinking",
                     dashboard_password=env.get("DASHBOARD_PASSWORD") or None,
                     problems=problems)

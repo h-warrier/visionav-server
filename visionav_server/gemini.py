@@ -170,3 +170,34 @@ class Gemini:
                 continue
             return out(False, error=f"gemini error {status}", model=model)
         return out(False, error=last)
+
+    def live_token(self, model: str, session_window_s: int = 120, lifetime_s: int = 1800) -> Dict[str, object]:
+        """Blocking. A single-use ephemeral token for the Live API, locked to `model`.
+        -> {ok, token, expires_in, error}. The token is short-lived; the key itself is never returned."""
+        if not self.enabled:
+            return {"ok": False, "token": None, "expires_in": 0, "error": "voice assistant not set up on the server"}
+        now = time.time()
+
+        def iso(t: float) -> str:
+            return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(t))
+
+        body = json.dumps({
+            "uses": 1,
+            "newSessionExpireTime": iso(now + session_window_s),
+            "expireTime": iso(now + lifetime_s),
+            "liveConnectConstraints": {"model": f"models/{model}"},
+        }).encode()
+        try:
+            status, raw = self.http("POST", f"{API}/auth_tokens", body, self._headers(), self.timeout_s)
+        except Exception as e:
+            return {"ok": False, "token": None, "expires_in": 0, "error": f"gemini not reachable ({type(e).__name__})"}
+        if status != 200:
+            log.warning("live token: gemini answered %s", status)
+            return {"ok": False, "token": None, "expires_in": 0, "error": f"gemini error {status}"}
+        try:
+            token = json.loads(raw or b"{}").get("name")
+        except ValueError:
+            token = None
+        if not token:
+            return {"ok": False, "token": None, "expires_in": 0, "error": "gemini gave no token"}
+        return {"ok": True, "token": token, "expires_in": lifetime_s, "error": None}

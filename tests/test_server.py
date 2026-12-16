@@ -23,7 +23,7 @@ JPEG = b"\xff\xd8\xff\xe0" + b"0" * 200
 
 
 def run(coro):
-    return asyncio.run(asyncio.wait_for(coro, 10))
+    return asyncio.run(asyncio.wait_for(coro, 15))
 
 
 def app_with(gemini=None, **env):
@@ -226,6 +226,53 @@ def test_ocr_request_reads_with_key_in_header_and_never_guesses():
 
         await pi2.send({"type": "ocr_request", "request_id": "r3", "image_b64": base64.b64encode(b"GIF89a").decode()})
         assert "JPEG" in (await pi2.recv_type("ocr_reply"))["error"]
+    run(go())
+
+
+def test_voice_assistant_ticket_phone_only_key_never_leaves_server():
+    async def go():
+        calls = []
+
+        def http(method, url, body, headers, timeout):
+            calls.append((method, url, json.loads(body or b"{}"), headers))
+            return 200, json.dumps({"name": "auth_tokens/ephemeral-123"}).encode()
+
+        app = app_with(Gemini("AIza-test-key", http=http))
+        phone, w = await login(app, PHONE_T, "phone")
+        assert w["voice_assistant"] is True
+        await phone.send({"type": "live_token_request", "request_id": "a1", "mode": "fast"})
+        r = await phone.recv_type("live_token_reply")
+        assert r["ok"] and r["token"] == "auth_tokens/ephemeral-123" and r["model"] == "gemini-3.8-live"
+        method, url, body, headers = calls[-1]
+        assert url.endswith("/v1beta/auth_tokens") and headers["x-goog-api-key"] == "AIza-test-key"
+        assert body["uses"] == 1 and body["liveConnectConstraints"]["model"] == "models/gemini-3.8-live"
+        assert "AIza-test-key" not in json.dumps(r)                       # the key itself never goes out
+        shown = json.dumps(list(app.state.hub.events))
+        assert "ephemeral-123" not in shown and "AIza" not in shown       # dashboard copy has no secrets
+
+        await phone.send({"type": "live_token_request", "request_id": "a2", "mode": "thinking"})
+        r = await phone.recv_type("live_token_reply")
+        assert not r["ok"] and "too many" in r["error"]                    # 3 s between tickets
+
+        pi, _ = await login(app, PI_T, "pi")                               # the cane can't ask for one
+        await pi.send({"type": "live_token_request", "request_id": "x"})
+        assert (await pi.recv())["code"] == "not_allowed"
+
+        app2 = app_with(Gemini("k", http=http), GEMINI_LIVE_THINKING_MODEL="gemini-test-think")
+        p2, _ = await login(app2, PHONE_T, "phone")
+        await p2.send({"type": "live_token_request", "request_id": "b", "mode": "thinking"})
+        r = await p2.recv_type("live_token_reply")
+        assert r["ok"] and r["model"] == "gemini-test-think"
+        await asyncio.sleep(3.1)
+        await p2.send({"type": "live_token_request", "request_id": "c", "mode": "loud"})
+        assert "mode" in (await p2.recv_type("live_token_reply"))["error"]
+
+        app3 = app_with()                                                 # no key
+        p3, w3 = await login(app3, PHONE_T, "phone")
+        assert w3["voice_assistant"] is False
+        await p3.send({"type": "live_token_request", "request_id": "d"})
+        r = await p3.recv_type("live_token_reply")
+        assert not r["ok"] and "not set up" in r["error"]
     run(go())
 
 
