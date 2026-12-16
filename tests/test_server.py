@@ -167,6 +167,22 @@ def test_same_phone_reconnecting_replaces_its_old_connection():
     run(go())
 
 
+def test_sos_round_trip_cane_to_phone_and_result_back():
+    async def go():
+        app = app_with()
+        pi, _ = await login(app, PI_T, "pi")
+        phone, _ = await login(app, PHONE_T, "phone")
+        await pi.recv_type("peer")
+        await pi.send({"type": "sos", "id": "abc123", "state": "send", "user": "Asha", "age_s": 11.0})
+        got = await phone.recv_type("sos")
+        assert got["id"] == "abc123" and got["state"] == "send" and got["from"] == "pi"
+        await phone.send({"type": "sos", "id": "abc123", "result": "sent", "sent": 2, "total": 2,
+                          "detail": "2 of 2 accepted by the mobile network", "lat": 26.8, "lon": 75.6})
+        back = await pi.recv_type("sos")
+        assert back["result"] == "sent" and back["sent"] == 2 and back["from"] == "phone"
+    run(go())
+
+
 def test_slow_phone_never_blocks_the_stick():
     from visionav_server.hub import Conn
 
