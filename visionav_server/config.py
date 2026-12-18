@@ -10,6 +10,10 @@ visionav_server/config.py  —  settings, all from environment variables (never 
     GEMINI_LIVE_THINKING_MODEL  optional; voice assistant, thinking mode (default gemini-3.8-live-extended-thinking)
     GEMINI_MODEL       optional; default: picked automatically (a fast "flash-lite" model)
     DASHBOARD_PASSWORD password for the debug dashboard at "/" (without it the dashboard is off)
+    ACCOUNTS_DB / DATA_DIR  where the website accounts database lives (default data/accounts.db)
+    ADMIN_EMAILS       comma list: these emails become admins when they sign up on the website
+    ALLOW_SIGNUP       0 closes public sign-up (admin emails can still register)
+    ALLOWED_ORIGINS    comma list of website addresses allowed to call /api (default *)
     PORT               set by the host (Render / Railway); 8000 locally
 
 The repo is PUBLIC: tokens and keys live only in the host's environment settings.
@@ -45,6 +49,10 @@ class Settings:
     hello_timeout_s: float = 5.0
     send_queue: int = 64              # per connection; a slow phone never blocks the stick
     gemini_timeout_s: float = 8.0
+    accounts_db: str = "data/accounts.db"
+    admin_emails: str = ""
+    allow_signup: bool = True
+    allowed_origins: Tuple[str, ...] = ("*",)
     problems: Tuple[str, ...] = ()
 
     def find(self, token: str) -> Optional[Device]:
@@ -92,4 +100,8 @@ def load(env: Optional[Dict[str, str]] = None) -> Settings:
                     gemini_live_thinking_model=(env.get("GEMINI_LIVE_THINKING_MODEL") or "").strip()
                     or "gemini-3.8-live-extended-thinking",
                     dashboard_password=env.get("DASHBOARD_PASSWORD") or None,
+                    accounts_db=(env.get("ACCOUNTS_DB") or os.path.join(env.get("DATA_DIR") or "data", "accounts.db")),
+                    admin_emails=env.get("ADMIN_EMAILS", ""),
+                    allow_signup=(env.get("ALLOW_SIGNUP", "1").strip().lower() not in ("0", "false", "no", "off")),
+                    allowed_origins=tuple(o.strip() for o in (env.get("ALLOWED_ORIGINS") or "*").split(",") if o.strip()),
                     problems=problems)

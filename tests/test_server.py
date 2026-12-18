@@ -27,7 +27,7 @@ def run(coro):
 
 
 def app_with(gemini=None, **env):
-    s = C.load({"VISIONAV_DEVICES": DEVICES, **env})
+    s = C.load({"VISIONAV_DEVICES": DEVICES, "ACCOUNTS_DB": ":memory:", **env})
     s.hello_timeout_s = 0.5
     return create_app(s, gemini or Gemini(None))
 

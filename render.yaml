@@ -11,6 +11,11 @@ services:
     startCommand: uvicorn visionav_server.app:app --host 0.0.0.0 --port $PORT --proxy-headers --forwarded-allow-ips '*'
     healthCheckPath: /health
     autoDeploy: true
+    # Website accounts need a disk that survives restarts (paid plan). Uncomment both and set plan: starter:
+    # disk:
+    #   name: visionav-data
+    #   mountPath: /var/data
+    #   sizeGB: 1
     envVars:
       - key: VISIONAV_DEVICES     # stick1:pi:<token>,stick1:phone:<token>  (set in the dashboard)
         sync: false
@@ -18,3 +23,11 @@ services:
         sync: false
       - key: DASHBOARD_PASSWORD   # password for the dashboard at "/" (set in the dashboard, never in this repo)
         sync: false
+      - key: DATA_DIR             # where the website accounts database lives; /var/data when a disk is attached
+        value: ./data
+      - key: ADMIN_EMAILS         # emails that become admins when they sign up on the website
+        sync: false
+      - key: ALLOW_SIGNUP         # 0 = closed
+        value: "1"
+      - key: ALLOWED_ORIGINS      # your website address(es), comma separated; * = any
+        value: "*"

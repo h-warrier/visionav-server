@@ -21,7 +21,7 @@ HOST = {"host": "test"}
 
 
 def make_app(password=PW, gemini=None):
-    env = {"VISIONAV_DEVICES": DEVICES}
+    env = {"VISIONAV_DEVICES": DEVICES, "ACCOUNTS_DB": ":memory:"}
     if password:
         env["DASHBOARD_PASSWORD"] = password
     return create_app(C.load(env), gemini or Gemini(None))

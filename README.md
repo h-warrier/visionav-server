@@ -38,6 +38,29 @@ tries lock that address out for 15 minutes; the session cookie is HttpOnly and S
 (Secure over HTTPS) and lasts 12 hours; requests from other websites are refused; device tokens and
 API keys are never sent to the page. Use a long password.
 
+## Website accounts (login panel)
+
+The project website has an **Account** page: people sign up, link their cane with its unique device ID
+(like `VAV-7K3M-Q9XD-4WTA`, one per stick in `VISIONAV_DEVICES`, shown to admins in the panel), and see
+their profile, emergency contact, live device status and **daily activity charts** (detections, alerts,
+SOS, text readings, scene descriptions, commands). Admins also see every user and device and can assign
+a cane to a user. Passwords are stored as scrypt hashes; sign-in gives a random token that the site sends
+in the `Authorization` header. Wrong passwords lock an address for 15 minutes after 5 tries.
+
+| Variable | |
+|---|---|
+| `ADMIN_EMAILS` | comma list; these emails become admins when they sign up |
+| `ALLOW_SIGNUP` | `0` closes public sign-up (admin emails can still register) |
+| `ALLOWED_ORIGINS` | comma list of website addresses allowed to call `/api` (default `*`) |
+| `DATA_DIR` / `ACCOUNTS_DB` | where the SQLite accounts file lives (default `data/accounts.db`) |
+
+**Keep the data:** on Render's free plan the disk is erased on every restart or deploy, which would delete
+all accounts and history. Attach a persistent disk (paid plan; see `render.yaml`) and set `DATA_DIR=/var/data`.
+
+Endpoints: `POST /api/register`, `/api/login`, `/api/logout`, `GET/PATCH /api/me`, `POST /api/me/password`,
+`POST /api/devices/claim`, `PATCH /api/devices/<id>`, `POST /api/devices/<id>/release`, `GET /api/activity`,
+`GET /api/admin/overview`, `POST /api/admin/devices/<id>/assign`, `DELETE /api/admin/users/<id>`.
+
 ## Endpoints
 
 | | |

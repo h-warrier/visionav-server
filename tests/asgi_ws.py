@@ -68,6 +68,7 @@ class WS:
 async def http(app, method, path, headers=None, body=b""):
     """One HTTP request to an ASGI app -> (status, {header: value}, body bytes, [set-cookie values])."""
     sent = []
+    path, _, qs = path.partition("?")
     hdrs = [(k.lower().encode(), v.encode()) for k, v in (headers or {}).items()]
     done = False
 
@@ -81,7 +82,7 @@ async def http(app, method, path, headers=None, body=b""):
     async def send(ev):
         sent.append(ev)
     await app({"type": "http", "method": method, "path": path, "raw_path": path.encode(), "headers": hdrs,
-               "query_string": b"", "scheme": "http", "server": ("test", 80), "client": ("10.0.0.9", 1),
+               "query_string": qs.encode(), "scheme": "http", "server": ("test", 80), "client": ("10.0.0.9", 1),
                "root_path": "", "asgi": {"version": "3.0"}, "http_version": "1.1"}, receive, send)
     start = next(e for e in sent if e["type"] == "http.response.start")
     out_h, cookies = {}, []

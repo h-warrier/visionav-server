@@ -79,6 +79,7 @@ class Hub:
         self.last: Dict[str, Dict[str, Any]] = {}            # stick -> {"status": msg, "location": msg, ...}
         self.started_at = time.time()
         self.counts: Dict[str, int] = collections.Counter()
+        self.sink: Optional[Callable[[str, Dict[str, Any]], None]] = None   # daily activity counters (accounts.py)
 
     # ------------------------------------------------------------------ events for the dashboard
     def emit(self, kind: str, **fields: Any) -> None:
@@ -96,6 +97,11 @@ class Hub:
         if direction == "in":
             conn.received += 1
         t = msg.get("type")
+        if direction == "in" and self.sink:
+            try:
+                self.sink(conn.stick, msg)
+            except Exception:
+                log.exception("activity counter failed")
         if t in ("status", "location", "alert", "ocr_result", "sos", "detection"):
             self.last.setdefault(conn.stick, {})[t] = {**brief(msg), "from": conn.role, "at": time.time()}
         if t not in ("ping",):
@@ -145,6 +151,11 @@ class Hub:
         if not g or conn not in g[conn.role]:
             return                                     # already replaced
         g[conn.role].remove(conn)
+        if self.sink and conn.role == "pi":
+            try:
+                self.sink(conn.stick, {"type": "_online_s", "seconds": time.time() - conn.connected_at})
+            except Exception:
+                log.exception("activity counter failed")
         if not g[conn.role]:
             other = "phone" if conn.role == "pi" else "pi"
             self._send_role(conn.stick, other, P.make("peer", role=conn.role, online=False))

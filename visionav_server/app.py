@@ -17,6 +17,8 @@ import os
 import time
 
 from starlette.applications import Starlette
+from starlette.middleware import Middleware
+from starlette.middleware.cors import CORSMiddleware
 from starlette.responses import JSONResponse
 from starlette.routing import Route, WebSocketRoute
 from starlette.websockets import WebSocket, WebSocketDisconnect
@@ -25,6 +27,7 @@ from . import __version__
 from . import config as C
 from . import protocol as P
 from . import dashboard as D
+from . import accounts as A
 from .gemini import DESCRIBE_PROMPT, OCR_PROMPT, Gemini, decode_image
 from .hub import Conn, Hub
 
@@ -35,6 +38,9 @@ def create_app(settings: C.Settings = None, gemini: Gemini = None) -> Starlette:
     settings = settings or C.load()
     gemini = gemini or Gemini(settings.gemini_key, settings.gemini_model, settings.gemini_timeout_s)
     hub = Hub()
+    store = A.Store(settings.accounts_db)
+    store.ensure_devices(d.stick for d in settings.devices.values())
+    hub.sink = A.activity_sink(store)
     logbuf = D.LogBuffer()
     logging.getLogger("visionav").addHandler(logbuf)
     for p in settings.problems:
@@ -184,8 +190,11 @@ def create_app(settings: C.Settings = None, gemini: Gemini = None) -> Starlette:
                 t.cancel()
 
     app = Starlette(routes=[Route("/health", health), WebSocketRoute("/ws", ws_endpoint),
-                            *D.routes(hub, settings, gemini, logbuf)])
-    app.state.hub, app.state.settings, app.state.gemini = hub, settings, gemini
+                            *D.routes(hub, settings, gemini, logbuf), *A.routes(store, hub, settings)],
+                  middleware=[Middleware(CORSMiddleware, allow_origins=list(settings.allowed_origins),
+                                         allow_methods=["GET", "POST", "PATCH", "DELETE"],
+                                         allow_headers=["authorization", "content-type"], max_age=600)])
+    app.state.hub, app.state.settings, app.state.gemini, app.state.store = hub, settings, gemini, store
     return app
 
 
