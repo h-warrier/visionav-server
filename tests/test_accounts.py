@@ -152,3 +152,36 @@ def test_signup_can_be_closed_and_cors():
         flat = {k.lower() if isinstance(k, str) else k.decode().lower(): v for k, v in (hdrs.items() if isinstance(hdrs, dict) else hdrs)}
         assert flat.get("access-control-allow-origin") == "https://site.example"
     run(go())
+
+
+def test_derived_codes_are_permanent_and_replace_random_ids():
+    a, b = A.derive_device_id("s" * 20, "stick1"), A.derive_device_id("s" * 20, "stick2")
+    assert a != b and a == A.derive_device_id("s" * 20, "stick1") and a != A.derive_device_id("t" * 20, "stick1")
+    assert A.norm_device_id(a) == a
+    store = A.Store(":memory:")
+    store.ensure_devices(["stick1"])                                   # random first
+    old = store.q("SELECT device_id FROM devices")[0]["device_id"]
+    store.ensure_devices(["stick1"], "s" * 20)                         # secret added later -> permanent code
+    assert store.q("SELECT device_id FROM devices")[0]["device_id"] == a != old
+    store2 = A.Store(":memory:")                                       # wiped database -> same code again
+    store2.ensure_devices(["stick1"], "s" * 20)
+    assert store2.q("SELECT device_id FROM devices")[0]["device_id"] == a
+
+
+def test_signup_with_activation_code_links_the_cane():
+    async def go():
+        app = app_with(DEVICE_SECRET="s" * 20)
+        code = A.derive_device_id("s" * 20, "stick1")
+        st, d = await api(app, "POST", "/api/register", {"email": "c@example.com", "password": "long enough", "device_code": "VAV-AAAA-BBBB-CCCC"})
+        assert st == 404                                               # bad code: no account created
+        st, _d = await api(app, "POST", "/api/login", {"email": "c@example.com", "password": "long enough"})
+        assert st == 401
+        st, d = await api(app, "POST", "/api/register", {"email": "c@example.com", "password": "long enough", "device_code": code.lower().replace("-", " ")})
+        assert st == 201
+        st, me = await api(app, "GET", "/api/me", token=d["token"])
+        assert [x["device_id"] for x in me["devices"]] == [code]
+        st, d2 = await api(app, "POST", "/api/register", {"email": "d@example.com", "password": "long enough", "device_code": code})
+        assert st == 409                                               # already registered to someone
+        st, d3 = await api(app, "POST", "/api/register", {"email": "e@example.com", "password": "long enough"})
+        assert st == 201                                               # code is optional
+    run(go())

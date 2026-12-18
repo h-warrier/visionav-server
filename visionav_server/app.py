@@ -39,7 +39,7 @@ def create_app(settings: C.Settings = None, gemini: Gemini = None) -> Starlette:
     gemini = gemini or Gemini(settings.gemini_key, settings.gemini_model, settings.gemini_timeout_s)
     hub = Hub()
     store = A.Store(settings.accounts_db)
-    store.ensure_devices(d.stick for d in settings.devices.values())
+    store.ensure_devices((d.stick for d in settings.devices.values()), settings.device_secret)
     hub.sink = A.activity_sink(store)
     logbuf = D.LogBuffer()
     logging.getLogger("visionav").addHandler(logbuf)

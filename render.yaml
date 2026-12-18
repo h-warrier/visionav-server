@@ -25,6 +25,8 @@ services:
         sync: false
       - key: DATA_DIR             # where the website accounts database lives; /var/data when a disk is attached
         value: ./data
+      - key: DEVICE_SECRET        # 16+ random characters: permanent cane activation codes (see README)
+        sync: false
       - key: ADMIN_EMAILS         # emails that become admins when they sign up on the website
         sync: false
       - key: ALLOW_SIGNUP         # 0 = closed

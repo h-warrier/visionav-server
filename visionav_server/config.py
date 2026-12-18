@@ -51,6 +51,7 @@ class Settings:
     gemini_timeout_s: float = 8.0
     accounts_db: str = "data/accounts.db"
     admin_emails: str = ""
+    device_secret: str = ""           # makes each cane's activation code permanent (see accounts.derive_device_id)
     allow_signup: bool = True
     allowed_origins: Tuple[str, ...] = ("*",)
     problems: Tuple[str, ...] = ()
@@ -102,6 +103,7 @@ def load(env: Optional[Dict[str, str]] = None) -> Settings:
                     dashboard_password=env.get("DASHBOARD_PASSWORD") or None,
                     accounts_db=(env.get("ACCOUNTS_DB") or os.path.join(env.get("DATA_DIR") or "data", "accounts.db")),
                     admin_emails=env.get("ADMIN_EMAILS", ""),
+                    device_secret=(env.get("DEVICE_SECRET") or "").strip(),
                     allow_signup=(env.get("ALLOW_SIGNUP", "1").strip().lower() not in ("0", "false", "no", "off")),
                     allowed_origins=tuple(o.strip() for o in (env.get("ALLOWED_ORIGINS") or "*").split(",") if o.strip()),
                     problems=problems)

@@ -92,6 +92,16 @@ def new_device_id() -> str:
     return f"VAV-{c[:4]}-{c[4:8]}-{c[8:]}"
 
 
+def derive_device_id(secret: str, stick: str) -> str:
+    """The cane's activation code, computed from a server secret + the stick name.
+    The same secret always gives the same code, so it survives restarts and a wiped database, and the
+    codes can be printed for the packaging in advance (tools/print_codes.py). Without the secret nobody
+    can work out another cane's code."""
+    d = hmac.new(secret.encode(), b"visionav-device-id:" + stick.encode(), hashlib.sha256).digest()
+    c = "".join(ID_ALPHABET[b % 32] for b in d[:12])
+    return f"VAV-{c[:4]}-{c[4:8]}-{c[8:]}"
+
+
 def norm_device_id(text: str) -> str:
     c = re.sub(r"[^A-Z0-9]", "", str(text).upper())
     if c.startswith("VAV"):
@@ -132,11 +142,17 @@ class Store:
             return cur
 
     # ---- devices
-    def ensure_devices(self, sticks) -> None:
+    def ensure_devices(self, sticks, secret: str = "") -> None:
+        """One row per cane. With a [secret] the ID is the permanent derived activation code (an older random
+        ID is replaced, keeping its owner); without one it is random and lives only as long as the database."""
         for s in sorted(set(sticks)):
-            if not self.q("SELECT 1 FROM devices WHERE stick=?", (s,)):
+            want = derive_device_id(secret, s) if secret else ""
+            rows = self.q("SELECT device_id FROM devices WHERE stick=?", (s,))
+            if not rows:
                 self.run("INSERT INTO devices(device_id,stick,label,created) VALUES(?,?,?,?)",
-                         (new_device_id(), s, s, time.time()))
+                         (want or new_device_id(), s, s, time.time()))
+            elif want and rows[0]["device_id"] != want:
+                self.run("UPDATE devices SET device_id=? WHERE stick=?", (want, s))
 
     # ---- activity (batched in memory, flushed every few seconds)
     def record(self, stick: str, kind: str, n: int = 1) -> None:
@@ -278,12 +294,34 @@ def routes(store: Store, hub, settings) -> list:
         signup_lim.fail(addr)
         if store.q("SELECT 1 FROM users WHERE email=?", (email,)):
             return err(409, "an account with this email already exists")
+        # Optional activation code from the packaging: checked BEFORE the account is created, so a typo
+        # never leaves a half-made account.
+        code_raw = str(data.get("device_code", "")).strip()
+        dev = None
+        if code_raw:
+            if claim_lim.blocked(addr):
+                return err(429, "too many wrong codes, try again later")
+            did = norm_device_id(code_raw)
+            rows = store.q("SELECT * FROM devices WHERE device_id=?", (did,)) if did else []
+            if not rows:
+                claim_lim.fail(addr)
+                return err(404, "that activation code is not valid; check the code on the box")
+            if rows[0]["user_id"] is not None:
+                claim_lim.fail(addr)
+                return err(409, "that cane is already registered to an account; ask an admin")
+            dev = rows[0]
         pwh = await asyncio.to_thread(hash_password, pw)
         role = "admin" if email in admins else "user"
         cur = store.run("INSERT INTO users(email,name,pw,role,created,last_login) VALUES(?,?,?,?,?,?)",
                         (email, name or email.split("@")[0], pwh, role, time.time(), time.time()))
         u = store.q("SELECT * FROM users WHERE id=?", (cur.lastrowid,))[0]
         log.info("new account %s (%s)", email, role)
+        if dev is not None:
+            # only takes it if still unowned (two sign-ups with the same code at once: first wins)
+            c2 = store.run("UPDATE devices SET user_id=?, claimed=? WHERE device_id=? AND user_id IS NULL",
+                           (u["id"], time.time(), dev["device_id"]))
+            if c2.rowcount:
+                log.info("%s activated cane %s at sign-up", email, dev["device_id"])
         return ok({"token": new_session(u["id"]), "user": public_user(u)}, 201)
 
     async def login(request: Request):
