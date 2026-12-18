@@ -50,7 +50,7 @@ in the `Authorization` header. Wrong passwords lock an address for 15 minutes af
 | Variable | |
 |---|---|
 | `ADMIN_EMAILS` | comma list; these emails become admins when they sign up |
-| `DEVICE_SECRET` | 16+ random characters. Makes every cane's activation code (`VAV-XXXX-XXXX-XXXX`) permanent, so it survives restarts and can be printed on the packaging before anyone signs up. A customer types it when creating an account and the cane is linked to them automatically. Keep it private; `python3 tools/print_codes.py` lists the codes |
+| `DEVICE_SECRET` | 16+ random characters. Makes every cane's activation code (`VAV-XXX-XXX`) permanent, so it survives restarts and can be printed on the packaging before anyone signs up. A customer types it when creating an account and the cane is linked to them automatically. Keep it private; `python3 tools/print_codes.py` lists the codes |
 | `ALLOW_SIGNUP` | `0` closes public sign-up (admin emails can still register) |
 | `ALLOWED_ORIGINS` | comma list of website addresses allowed to call `/api` (default `*`) |
 | `DATA_DIR` / `ACCOUNTS_DB` | where the SQLite accounts file lives (default `data/accounts.db`) |

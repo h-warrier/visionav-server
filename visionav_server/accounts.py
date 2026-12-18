@@ -15,7 +15,7 @@ visionav_server/accounts.py  —  user accounts, devices and daily activity for 
     POST /api/admin/devices/<id>/assign   {email | null}
     DELETE /api/admin/users/<id>
 
-Every cane (stick) listed in VISIONAV_DEVICES gets one permanent unique device ID, e.g. VAV-7K3M-Q9XD-4WTA.
+Every cane (stick) listed in VISIONAV_DEVICES gets one permanent unique device ID, e.g. VAV-7K3-Q9X.
 Sign-in gives a random bearer token (sent in the Authorization header, kept as a hash on the server),
 so the website can live on any other host. Passwords are stored as scrypt hashes.
 
@@ -87,9 +87,12 @@ def check_password(password: str, stored: str) -> bool:
 _DUMMY = hash_password("not-a-real-password")
 
 
+ID_RE = re.compile(r"^VAV-[A-Z2-9]{3}-[A-Z2-9]{3}$")
+
+
 def new_device_id() -> str:
-    c = "".join(secrets.choice(ID_ALPHABET) for _ in range(12))
-    return f"VAV-{c[:4]}-{c[4:8]}-{c[8:]}"
+    c = "".join(secrets.choice(ID_ALPHABET) for _ in range(6))
+    return f"VAV-{c[:3]}-{c[3:]}"
 
 
 def derive_device_id(secret: str, stick: str) -> str:
@@ -98,15 +101,15 @@ def derive_device_id(secret: str, stick: str) -> str:
     codes can be printed for the packaging in advance (tools/print_codes.py). Without the secret nobody
     can work out another cane's code."""
     d = hmac.new(secret.encode(), b"visionav-device-id:" + stick.encode(), hashlib.sha256).digest()
-    c = "".join(ID_ALPHABET[b % 32] for b in d[:12])
-    return f"VAV-{c[:4]}-{c[4:8]}-{c[8:]}"
+    c = "".join(ID_ALPHABET[b % 32] for b in d[:6])
+    return f"VAV-{c[:3]}-{c[3:]}"
 
 
 def norm_device_id(text: str) -> str:
     c = re.sub(r"[^A-Z0-9]", "", str(text).upper())
     if c.startswith("VAV"):
         c = c[3:]
-    return f"VAV-{c[:4]}-{c[4:8]}-{c[8:12]}" if len(c) == 12 else ""
+    return f"VAV-{c[:3]}-{c[3:6]}" if len(c) == 6 else ""
 
 
 class Store:
@@ -153,6 +156,8 @@ class Store:
                          (want or new_device_id(), s, s, time.time()))
             elif want and rows[0]["device_id"] != want:
                 self.run("UPDATE devices SET device_id=? WHERE stick=?", (want, s))
+            elif not ID_RE.match(rows[0]["device_id"]):              # an older, longer random ID -> new short format
+                self.run("UPDATE devices SET device_id=? WHERE stick=?", (new_device_id(), s))
 
     # ---- activity (batched in memory, flushed every few seconds)
     def record(self, stick: str, kind: str, n: int = 1) -> None:

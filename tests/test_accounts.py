@@ -71,7 +71,7 @@ def test_claim_device_activity_and_privacy():
         did1 = app.state.store.q("SELECT device_id FROM devices WHERE stick='stick1'")[0]["device_id"]
         tok, _ = await signup(app)
         tok2, _ = await signup(app, "b@example.com")
-        st, d = await api(app, "POST", "/api/devices/claim", {"device_id": "VAV-AAAA-BBBB-CCCC"}, tok)
+        st, d = await api(app, "POST", "/api/devices/claim", {"device_id": "VAV-AAA-BBB"}, tok)
         assert st == 404
         st, d = await api(app, "POST", "/api/devices/claim", {"device_id": did1.lower().replace("-", " "), "label": "My cane"}, tok)
         assert st == 200 and d["devices"][0]["device_id"] == did1 and d["devices"][0]["label"] == "My cane"
@@ -172,7 +172,7 @@ def test_signup_with_activation_code_links_the_cane():
     async def go():
         app = app_with(DEVICE_SECRET="s" * 20)
         code = A.derive_device_id("s" * 20, "stick1")
-        st, d = await api(app, "POST", "/api/register", {"email": "c@example.com", "password": "long enough", "device_code": "VAV-AAAA-BBBB-CCCC"})
+        st, d = await api(app, "POST", "/api/register", {"email": "c@example.com", "password": "long enough", "device_code": "VAV-AAA-BBB"})
         assert st == 404                                               # bad code: no account created
         st, _d = await api(app, "POST", "/api/login", {"email": "c@example.com", "password": "long enough"})
         assert st == 401
@@ -185,3 +185,11 @@ def test_signup_with_activation_code_links_the_cane():
         st, d3 = await api(app, "POST", "/api/register", {"email": "e@example.com", "password": "long enough"})
         assert st == 201                                               # code is optional
     run(go())
+
+
+def test_old_long_ids_become_short_codes():
+    store = A.Store(":memory:")
+    store.run("INSERT INTO devices(device_id,stick,label,created) VALUES('VAV-AAAA-BBBB-CCCC','stick1','stick1',0)")
+    store.ensure_devices(["stick1"])
+    new = store.q("SELECT device_id FROM devices")[0]["device_id"]
+    assert A.ID_RE.match(new) and A.norm_device_id(new) == new and len(new) == 11
